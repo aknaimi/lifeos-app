@@ -640,6 +640,13 @@ document.addEventListener("click", e => {
     L.push({t, w:"", e:em, s:"someday", at:todayIso()}); lvSave(L); xpTick("lva-" + slug(t), true, {key:"love", label:"New someday: " + t.slice(0,30), xp:5}, e.target); $("lv-new").value = ""; return; }
 });
 
+/* ---------- People who inspire me (29 Nov 2026, his ask: bottom of People, a face and why) ---------- */
+function renderInspire(){ const L = ((get("meta","inspire") || {}).list) || [];
+  $("pe-insp").innerHTML = '<div class="lab"><span>People who inspire me</span><span>' + L.length + '</span></div>' + '<div class="insp">' + L.map((x,i) => '<div class="ip"><div class="ph">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "") + '<span>' + esc(String(x.n).split(" ").map(w => w[0]).join("").slice(0,2)) + '</span></div><div><b>' + esc(x.n) + '</b><div class="small">' + esc(x.why || "") + '</div></div></div>').join("") + '</div>' +
+    '<details style="margin-top:8px"><summary class="lab" style="margin:0"><span>Add someone</span><span>▾</span></summary><form class="g" id="insp-form" autocomplete="off" style="margin-top:10px"><input class="field" id="insp-n" placeholder="Name" aria-label="Name"><input class="field" id="insp-why" placeholder="Why they inspire you" aria-label="Why"><button class="btn solid" type="submit">Add</button></form></details>'; }
+document.addEventListener("submit", e => { if (e.target.id !== "insp-form") return; e.preventDefault(); const n = $("insp-n").value.trim(); if (!n) return;
+  const L = (((get("meta","inspire") || {}).list) || []).slice(); L.push({n, why:$("insp-why").value.trim(), img:"", at:todayIso()}); set("meta","inspire",{list:L}); });
+
 /* ---------- Monthly Wrapped (29 Nov 2026, his ask: Spotify Wrapped for the month, ready on the 1st) ---------- */
 function wrapNow(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); const id = localIso(d).slice(0,7), w = get("wrapped", id); return w && (w.slides || []).length ? Object.assign({id}, w) : null; }
 function renderWrapBanner(){ const w = wrapNow(), el = $("home-wrapped"); if (!el) return; const day = new Date().getDate();
@@ -765,6 +772,7 @@ document.addEventListener("click", e => { const g = e.target.closest("[data-goin
   const n = e.target.closest("[data-evno]"); if (!n) return; const id = n.dataset.evno; update("events", id, {no:true}); toast($("pe-evToast"), "Gone. /life learns from it.", () => update("events", id, {no:false})); });
 function renderPeople(){
   renderEvents();
+  renderInspire();
   const ps = people();
   $("pe-next").innerHTML = ps.slice(0,5).map(p => { const ideas = openGifts().filter(g => g.who.toLowerCase() === p.name.toLowerCase());
     return '<div class="row"><span class="t">' + esc(p.name) + '<span>birthday' + (ideas.length ? " · idea: " + esc(ideas[0].t) : p.days <= 14 ? " · a message or a gift?" : "") + '</span></span><span class="' + (p.days <= 7 ? "warn" : "small") + '">' + esc(p.days < 7 ? inShort(p.days) + " " + p.next.getDate() : p.next.getDate() + " " + MONTHS[p.next.getMonth()].slice(0,3)) + '</span></div>'; }).join("") || '<div class="empty">Birthdays show here after the first sync.</div>';

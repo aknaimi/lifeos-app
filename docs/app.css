@@ -452,3 +452,10 @@ form.g .full{grid-column:1/-1}
 .kb.on{background:var(--warn);color:#2a1503;border-color:transparent}
 
 .pastlist{padding:0 0 10px}.pastlist b{display:block;font-weight:600;color:var(--fg);margin:8px 0 2px}.pastlist b:first-child{margin-top:0}
+
+/* People who inspire me (29 Nov 2026) */
+.insp{display:grid;gap:12px;margin-top:6px}
+.ip{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center}
+.ip .ph{width:56px;height:56px;border-radius:50%;overflow:hidden;position:relative;background:var(--soft);display:grid;place-items:center;font-weight:600;color:var(--muted)}
+.ip .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.ip b{font-weight:500}
