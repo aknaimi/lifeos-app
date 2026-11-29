@@ -431,11 +431,43 @@ function renderRun(){ const r = get("meta","run"); if (!r || !r.plan){ $("body-r
     w.runs.map(x => { const d = runs.find(y => y.run === x.id);
       return '<div class="step' + (d ? " done" : "") + '"><button class="tick' + (d ? " on" : "") + '" data-run="' + esc(x.id) + '" aria-label="' + (d ? "Undo: " : "Done: ") + esc(x.t) + '">' + (d ? "✓" : "") + '</button><span class="t"><b style="font-weight:500">' + esc(x.t) + '</b><span>' + esc(fill(x.d)) + '</span>' +
         (x.tt || x.race ? '<span class="cap" style="margin-top:6px"><input class="field" data-rtime="' + (x.race ? "race" : "tt5k") + '" placeholder="mm:ss" inputmode="numeric" value="' + esc(x.race ? (r.raceTime || "") : (r.tt5k || "")) + '" aria-label="Time"><button class="btn solid" data-rsave="' + (x.race ? "race" : "tt5k") + '">Save</button></span>' : "") + '</span><span></span></div>'; }).join("") +
-    '<button class="btn" data-runx="1" style="width:100%;margin-top:10px">+ Extra run · +20</button>' +
+    runLogHtml(r, w, runs) +
     '<details style="margin-top:8px"><summary class="small">Whole plan ▾</summary>' + r.plan.map((wk,i) => '<div class="small" style="margin-top:6px"><b style="color:var(--fg);font-weight:500">Week ' + (i+1) + ' · ' + fmt(wk.mon) + '</b><br>' + wk.runs.map(x => (runs.some(y => y.run === x.id) ? "✓ " : "") + esc(x.t)).join(" · ") + '</div>').join("") +
     '<div class="small" style="margin-top:8px">' + esc(r.rule || "") + '</div></details>';
 }
+/* Log your own run (29 Nov 2026, his Google Task: "let me log own runs, and feedback even better"). One form: km + time, counts as a plan run or an extra, so no run is ever logged twice. */
+const secOfT = t => { const m = String(t || "").trim().match(/^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})$/); return m ? Number(m[1]||0)*3600 + Number(m[2])*60 + Number(m[3]) : null; };
+function runLogHtml(r, w, runs){
+  const open = w.runs.filter(x => !x.race && !runs.some(y => y.run === x.id)), recent = all("wins").filter(x => x.key === "run" && x.km).sort((a,b) => (b.at||"").localeCompare(a.at||"")).slice(0,3);
+  return '<div class="runlog"><div class="lab" style="margin-top:12px"><span>Log a run</span><span>+20</span></div>' +
+    '<div class="cap"><input class="field" id="rl-km" placeholder="km" inputmode="decimal" aria-label="Distance in km" style="max-width:70px"><input class="field" id="rl-t" placeholder="mm:ss" inputmode="numeric" aria-label="Time" style="max-width:90px">' +
+    '<select class="field" id="rl-as" aria-label="Counts as">' + open.map(x => '<option value="' + esc(x.id) + '">' + esc(x.t.replace(/, or a run club$/, "")) + '</option>').join("") + '<option value="">Extra run</option></select></div>' +
+    '<button class="btn solid" data-rlog="1" style="width:100%;margin-top:8px">Log it</button>' +
+    '<div class="small" id="rl-fb" style="margin-top:8px">' + (recent[0] && recent[0].date === todayIso() && recent[0].fb ? esc(recent[0].fb) : "") + '</div>' +
+    (recent.length ? '<div class="small" style="margin-top:6px">' + recent.map(x => esc(fmt(x.date)) + ' · ' + esc(x.km) + ' km · ' + esc(x.time) + ' · ' + esc(x.pace) + '/km').join("<br>") + '</div>' : "") + '</div>';
+}
+function runFeedback(r, plan, km, sec){
+  const t5 = secOf(r.tt5k) || secOf(r.best5k) || 1500, p5 = t5/5, e1 = p5*1.25, e2 = p5*1.33, g = (secOf((r.goal||{}).proud) || 3000)/10, p = sec/km, out = [];
+  const kind = !plan ? "extra" : plan.tt ? "tt" : /easy|long|club/i.test(plan.t) ? "easy" : "hard";
+  if (kind === "tt") out.push("5K time trial saved: every pace in the plan just moved to it.");
+  else if (kind === "easy" || kind === "extra"){
+    if (p < e1 - 10) out.push("That was " + clock(p) + "/km, quicker than easy (" + clock(e1) + " to " + clock(e2) + "). Slower next time: easy days are what make the fast days work.");
+    else if (p <= e2 + 20) out.push("Right in the easy zone at " + clock(p) + "/km. Exactly the job.");
+    else out.push("Nice and easy at " + clock(p) + "/km. Time on your feet counts.");
+  } else out.push(clock(p) + "/km average including warm-up and jogs. Judge the reps by feel: goal pace is " + clock(g) + "/km.");
+  if (p <= g && kind !== "hard") out.push("That's at or under goal pace (" + clock(g) + "/km): sub-50 speed.");
+  if (km >= 10) out.push("Double digits. The distance is already in your legs.");
+  return out.join(" ");
+}
 document.addEventListener("click", e => {
+  const lg = e.target.closest("[data-rlog]");
+  if (lg){ const r = get("meta","run"), km = Number(String($("rl-km").value).replace(",", ".")), sec = secOfT($("rl-t").value), as = $("rl-as").value;
+    if (!(km > 0) || !sec){ toast($("body-toast"), "Type the km and the time, like 8.2 and 44:30."); return; }
+    const plan = as ? r.plan.flatMap(w => w.runs).find(y => y.id === as) : null, pace = clock(sec/km), time = $("rl-t").value.trim();
+    const fb = runFeedback(r, plan, km, sec);
+    if (plan && plan.tt && Math.abs(km - 5) < 0.6) update("meta","run", {tt5k: clock(sec * 5/km), ttDate: todayIso()});
+    const wid = add("wins", {key:"run", label:"Run · " + (plan ? plan.t.replace(/, or a run club$/, "") + " · " : "") + km + " km · " + time, run: as || undefined, km, time, pace, fb, xp:20, date:todayIso(), at:nowIso(), synced:false});
+    pop(20, lg); toast($("body-toast"), "Run logged. +20 XP", () => del("wins", wid)); setTimeout(() => { const f = $("rl-fb"); if (f) f.textContent = fb; }, 60); return; }
   const t = e.target.closest("[data-run]");
   if (t){ const r = get("meta","run"), x = r.plan.flatMap(w => w.runs).find(y => y.id === t.dataset.run), d = all("wins").find(y => y.key === "run" && y.run === x.id);
     if (d){ del("wins", d.id); return; } add("wins", {key:"run", label:"Run · " + x.t, run:x.id, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, t); return; }
