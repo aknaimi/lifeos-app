@@ -431,3 +431,10 @@ form.g .full{grid-column:1/-1}
 .wg5{background:linear-gradient(160deg,#7c5cff,#26104f)}
 .wg6{background:linear-gradient(160deg,#f6d365,#fda085 60%,#e0457b)}
 @keyframes wrin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* Wider on a Mac window (29 Nov 2026, Anton: "a bit wider just so I can use it a bit easier"). Phones unchanged. */
+@media (min-width:900px){
+  .view{max-width:960px}
+  .tabs nav{max-width:720px}
+  .sheetin{max-width:720px}
+}
