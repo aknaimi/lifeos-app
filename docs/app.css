@@ -490,17 +490,19 @@ form.g .full{grid-column:1/-1}
 .cjg{margin-top:14px}.cjg>b{display:block;font:400 22px "Instrument Serif",serif;margin-bottom:4px}
 .cjlist .row .t span,.cjlist .small{color:rgba(246,230,207,.65)}
 
-/* Inspire cards, football-card style (29 Nov 2026) */
-.tcards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 12px;margin:0 -2px}
-.fc{--a:#f3dc8f;--b:#b88a2e;--ink:#3b2a06;flex:0 0 196px;scroll-snap-align:start;position:relative;padding:14px 12px 22px;color:var(--ink);background:linear-gradient(165deg,var(--a) 0%,var(--b) 100%);clip-path:polygon(50% 0,100% 7%,100% 88%,50% 100%,0 88%,0 7%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
-.fc::before{content:"";position:absolute;inset:5px;clip-path:inherit;border:1.5px solid rgba(255,255,255,.55);pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.25) 45%,transparent 60%)}
-.fc-icon{--a:#fbf6e8;--b:#d6c08a;--ink:#3d3214}.fc-madrid{--a:#ffffff;--b:#a9b7e8;--ink:#1b2463}.fc-titan{--a:#4a4030;--b:#16120a;--ink:#f0d68a}.fc-hero{--a:#9fe3c4;--b:#1d7a58;--ink:#062a1d}.fc-gold{--a:#f6e39a;--b:#c3922f;--ink:#3b2a06}
-.fct{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:start;margin-top:8px}
-.fco{display:flex;flex-direction:column;align-items:center;line-height:1}.fco b{font-size:34px;font-weight:800;letter-spacing:-1px}.fco span{font-size:12px;font-weight:800;margin-top:2px}.fco i{font-style:normal;font-size:18px;margin-top:6px}
-.fcp{height:116px;border-radius:50% 50% 12px 12px;overflow:hidden;position:relative;display:grid;place-items:center;font-size:30px;font-weight:800;background:rgba(0,0,0,.12)}
-.fcp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
-.fcn{text-align:center;font-weight:800;font-size:16px;text-transform:uppercase;letter-spacing:.02em;margin:6px 0 4px;padding-bottom:5px;border-bottom:1px solid currentColor}
-.fcs{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:1px;padding:0 6px;font-size:12.5px;font-weight:600}
-.fcs div:nth-child(odd){border-right:1px solid currentColor;padding-right:6px}
-.fcs b{font-weight:800;margin-right:6px;display:inline-block;min-width:20px}
-.fcm{margin:8px 6px 0;font-size:11.5px;line-height:1.3;text-align:center}.fcm b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+/* Inspire cards, collectible style, all on show (29 Nov 2026) */
+.icards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:6px}
+.ic{--a:#f6e39a;--b:#c3922f;--ink:#3b2a06;position:relative;border-radius:16px;padding:9px 9px 11px;color:var(--ink);background:linear-gradient(160deg,var(--a),var(--b));border:4px solid rgba(255,255,255,.7);box-shadow:0 6px 16px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column}
+.ic::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 48%,transparent 60%);pointer-events:none}
+.ic-icon{--a:#fbf6e8;--b:#d6c08a;--ink:#3d3214}.ic-madrid{--a:#ffffff;--b:#a9b7e8;--ink:#1b2463}.ic-titan{--a:#5a4c34;--b:#1a140b;--ink:#f0d68a}.ic-hero{--a:#b5ecd2;--b:#2a8a66;--ink:#062a1d}.ic-gold{--a:#f6e39a;--b:#c3922f;--ink:#3b2a06}
+.ich{display:flex;justify-content:space-between;align-items:center;gap:6px}.ich b{font-weight:800;font-size:14px;line-height:1.1}
+.ict{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin:2px 0 6px}
+.icp{aspect-ratio:4/3.4;border-radius:8px;border:2px solid rgba(255,255,255,.55);overflow:hidden;position:relative;display:grid;place-items:center;font-size:28px;font-weight:800;background:rgba(0,0,0,.15)}
+.icp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%}
+.icm{margin-top:8px;font-size:11.5px;line-height:1.3}.icm b{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ictr{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.ictr span{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.14)}
+.ic-titan .ictr span{background:rgba(255,255,255,.12)}
+
+.pastlist .pl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cjin{border:1px solid var(--line);background:none;border-radius:999px;font-size:14px;padding:2px 8px;cursor:pointer;filter:grayscale(1);opacity:.6}
+.cjin.on{filter:none;opacity:1;border-color:rgba(214,150,80,.6)}

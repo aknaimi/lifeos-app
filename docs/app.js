@@ -401,7 +401,7 @@ function renderTonight(){
   const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length;
   $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5";
   $("tn-done").textContent = doc.done ? "Saved · +" + (doc.xp || 0) + " ✓ (tap to update)" : "Save tonight · +" + 2*(wn+gn);
-  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && ((t.wins||[]).some(Boolean) || (t.grateful||[]).some(Boolean))).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful]].filter(([,l]) => (l||[]).some(Boolean)).map(([h,l]) => '<b>' + h + '</b>' + l.filter(Boolean).map(x => "· " + esc(x)).join("<br>")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
+  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && ((t.wins||[]).some(Boolean) || (t.grateful||[]).some(Boolean))).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful]].filter(([,l]) => (l||[]).some(Boolean)).map(([h,l]) => '<b>' + h + '</b>' + l.filter(Boolean).map(x => '<div class="pl">· ' + esc(x) + (h === "Wins" ? '<button class="cjin' + (cjList().some(c => c.t === x.trim()) ? " on" : "") + '" data-cjadd="' + esc(x.trim()) + '" data-cjd="' + esc(t.id) + '" aria-label="Put in the cookie jar">🍪</button>' : "") + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
 }
 function tnSave(){ const d = tnDraft.date, cur = get("tonight", d) || {}; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, at:nowIso()})); }
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.tk; if (!k) return; tnDraft[k][Number(e.target.dataset.ti)] = e.target.value;
@@ -641,14 +641,17 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- People who inspire me (29 Nov 2026, his ask: bottom of People, a face and why) ---------- */
-function renderInspire(){ const L = ((get("meta","inspire") || {}).list) || [], ST = [["vis","VIS"],["grt","GRT"],["crf","CRF"],["biz","BIZ"],["lrn","LRN"],["ldr","LDR"]];
-  $("pe-insp").innerHTML = '<div class="lab"><span>People who inspire me</span><span>' + L.length + ' cards · swipe</span></div><div class="tcards">' + L.map(x => { const st = x.stats || {}, vals = ST.map(([k]) => st[k]).filter(Boolean), ovr = vals.length ? Math.round(vals.reduce((a,v) => a + v, 0) / vals.length) : null, ini = esc(String(x.n).split(" ").map(w => w[0]).join("").slice(0,2));
-    return '<div class="fc fc-' + esc(x.tier || "gold") + '"><div class="fct">' + (ovr ? '<div class="fco"><b>' + ovr + '</b><span>' + esc(x.pos || "") + '</span><i>' + esc(x.flag || "") + '</i></div>' : "") + '<div class="fcp">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "") + '<span>' + ini + '</span></div></div>' +
-      '<div class="fcn">' + esc(x.short || x.n) + '</div>' + (vals.length ? '<div class="fcs">' + ST.map(([k,l]) => '<div><b>' + (st[k] || "–") + '</b>' + l + '</div>').join("") + '</div>' : "") +
-      '<div class="fcm">' + (x.move ? '<b>' + esc(x.move) + '</b>' : "") + '<span>' + esc(x.sig || x.why || "") + '</span></div></div>'; }).join("") + '</div>' +
-    '<details style="margin-top:8px"><summary class="lab" style="margin:0"><span>Add someone</span><span>▾</span></summary><form class="g" id="insp-form" autocomplete="off" style="margin-top:10px"><input class="field" id="insp-n" placeholder="Name" aria-label="Name"><input class="field" id="insp-why" placeholder="Why they inspire you" aria-label="Why"><button class="btn solid" type="submit">Add</button></form><div class="small" style="margin-top:6px">Ask Claude to make their card: photo, rating and stats.</div></details>'; }
-document.addEventListener("submit", e => { if (e.target.id !== "insp-form") return; e.preventDefault(); const n = $("insp-n").value.trim(); if (!n) return;
-  const L = (((get("meta","inspire") || {}).list) || []).slice(); L.push({n, why:$("insp-why").value.trim(), img:"", at:todayIso()}); set("meta","inspire",{list:L}); });
+function renderInspire(){ const L = ((get("meta","inspire") || {}).list) || [];
+  $("pe-insp").innerHTML = '<div class="lab"><span>People who inspire me</span><span>' + L.length + '</span></div><div class="icards">' + L.map(x => { const ini = esc(String(x.n).split(" ").map(w => w[0]).join("").slice(0,2));
+    return '<div class="ic ic-' + esc(x.tier || "gold") + '"><div class="ich"><b>' + esc(x.short || x.n) + '</b><span>' + esc(x.flag || "") + '</span></div><div class="ict">' + esc(x.kind || "Inspiration") + '</div>' +
+      '<div class="icp">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "") + '<span>' + ini + '</span></div>' +
+      '<div class="icm"><b>' + esc(x.move || "Why") + '</b><span>' + esc(x.sig || x.why || "") + '</span></div>' +
+      ((x.traits || []).length ? '<div class="ictr">' + x.traits.map(t => '<span>' + esc(t) + '</span>').join("") + '</div>' : "") + '</div>'; }).join("") + '</div>' +
+    '<details style="margin-top:10px"><summary class="lab" style="margin:0"><span>Add someone</span><span>▾</span></summary><form class="g" id="insp-form" autocomplete="off" style="margin-top:10px"><input class="field" id="insp-n" placeholder="Name" aria-label="Name"><input class="field" id="insp-why" placeholder="Why they inspire you" aria-label="Why"><button class="btn solid" type="submit">Add</button></form><div class="small" id="insp-toast" style="margin-top:6px">Photo and description come from Wikipedia when there is a page.</div></details>'; }
+document.addEventListener("submit", async e => { if (e.target.id !== "insp-form") return; e.preventDefault(); const n = $("insp-n").value.trim(); if (!n) return; const why = $("insp-why").value.trim();
+  $("insp-toast").textContent = "Making the card…"; let img = "", kind = "", name = n;
+  try { const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(n.replace(/ /g,"_"))); if (r.ok){ const d = await r.json(); if (d.type !== "disambiguation"){ img = (d.originalimage || d.thumbnail || {}).source || ""; kind = d.description || ""; name = d.title || n; } } } catch(err){}
+  const L = (((get("meta","inspire") || {}).list) || []).slice(); L.push({n:name, short:name, why, sig:why, move:"Why they inspire me", kind:kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Inspiration", img, tier:"gold", at:todayIso()}); set("meta","inspire",{list:L}); });
 
 /* ---------- Cookie jar (29 Nov 2026, his ask from Goggins' Can't Hurt Me: open it, see every win) ---------- */
 const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Heart"};
@@ -668,6 +671,8 @@ $("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden =
 $("cj-next").addEventListener("click", () => { cjBurst(); cjShow(); });
 $("cj-all").addEventListener("click", () => { cjRenderAll(); $("cj-stage").hidden = true; $("cj-list").hidden = false; });
 $("cj-x").addEventListener("click", () => { $("cjov").hidden = true; });
+document.addEventListener("click", e => { const b = e.target.closest("[data-cjadd]"); if (!b) return; e.preventDefault(); const t = b.dataset.cjadd, L = cjList().slice(); if (L.some(c => c.t === t)) return;
+  L.unshift({t, a:"life", d:fmt(b.dataset.cjd), at:nowIso()}); set("meta","cookies",{list:L}); b.classList.add("on"); xpTick("cj-" + slug(t), true, {key:"cookie", label:"Cookie: " + t.slice(0,30), xp:5}, b); renderJar(); });
 document.addEventListener("submit", e => { if (e.target.id !== "cj-form") return; e.preventDefault(); const t = $("cj-t").value.trim(); if (!t) return;
   const L = cjList().slice(); L.unshift({t, a:$("cj-a").value, d:fmt(todayIso()), at:nowIso()}); set("meta","cookies",{list:L}); xpTick("cj-" + slug(t), true, {key:"cookie", label:"Cookie: " + t.slice(0,30), xp:5}, e.target.querySelector("button")); cjRenderAll(); renderJar(); });
 
