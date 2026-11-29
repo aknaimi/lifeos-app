@@ -450,3 +450,5 @@ form.g .full{grid-column:1/-1}
 .kept{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .kb{min-height:32px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,179,107,.45);background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
 .kb.on{background:var(--warn);color:#2a1503;border-color:transparent}
+
+.pastlist{padding:0 0 10px}.pastlist b{display:block;font-weight:600;color:var(--fg);margin:8px 0 2px}.pastlist b:first-child{margin-top:0}
