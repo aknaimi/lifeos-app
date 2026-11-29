@@ -582,16 +582,26 @@ function renderMoney(){
   const sv = m.save || [];
   $("mo-save").hidden = !sv.length;
   const sl = m.saveLog || {}, mNow = todayIso().slice(0,7), MS = ["2026-11","2026-12","2027-01","2027-02","2027-03","2027-04"];
-  $("mo-save").innerHTML = '<div class="lab"><span>Ways to save</span><span>' + esc(m.saveTotal || "") + '</span></div>' + sv.map((x,i) => { const k = x.k || String(i), log = sl[k] || {};
-    return '<div class="srow' + (x.done ? " sdone" : "") + '"><b>' + esc(x.v) + '</b><span>' + esc(x.t) + (x.done ? ' <em class="tag">done ✓</em>' : "") + '<span class="mdots">' + MS.map(mo => '<button class="md' + (log[mo] ? " on" : "") + (mo === mNow ? " now" : "") + '"' + (mo > mNow ? " disabled" : "") + ' data-sl="' + esc(k) + '" data-mo2="' + mo + '">' + MONTHS[Number(mo.slice(5))-1].slice(0,3) + '</button>').join("") + '</span></span></div>'; }).join("") + '<div class="small" style="margin-top:6px">Kept it that month? Tap the month · +10.</div>';
+  const mName = MONTHS[Number(mNow.slice(5))-1];
+  $("mo-save").innerHTML = '<div class="lab"><span>Ways to save</span><span>' + esc(m.saveTotal || "") + '</span></div>' + sv.map((x,i) => { const k = x.k || String(i), log = sl[k] || {}, kept = Object.keys(log).filter(mo => log[mo]).length, on = !!log[mNow];
+    return '<div class="srow' + (x.done ? " sdone" : "") + '"><b>' + esc(x.v) + '<i>a month</i></b><span><span class="st">' + esc(x.t) + '</span>' + (x.how ? '<span class="how">' + esc(x.how) + '</span>' : "") +
+      (x.done ? '<em class="tag">done once, saves every month ✓</em>' : '<span class="kept"><button class="kb' + (on ? " on" : "") + '" data-sl="' + esc(k) + '" data-mo2="' + mNow + '">' + (on ? "Kept it in " + esc(mName) + " ✓" : "Kept it in " + esc(mName) + "? · +10") + '</button>' + (kept ? '<span class="small">' + kept + (kept === 1 ? " month" : " months") + ' kept</span>' : "") + '</span>') + '</span></div>'; }).join("") + '<div class="small" style="margin-top:6px">At the end of each month, tap the habits you kept.</div>';
   // Die with Zero (27 Nov 2026, his idea; top of Money and made to look forward to, 29 Nov 2026)
   const dz = m.dwz || null;
   $("mo-dwz").hidden = !dz;
   if (dz){ const L = dz.for || [], nl = L.filter(x => x.s === "lived").length, nb = L.filter(x => x.s === "booked").length;
     $("mo-dwz").innerHTML = '<div class="lab"><span>Die with Zero</span><span>memory dividends</span></div><h2>Memories to spend on</h2><div class="dwzline">' + esc(dz.line || "") + '</div>' +
-      '<div class="dwzstat"><span><b>' + L.length + '</b>on the list</span><span><b>' + nb + '</b>booked</span><span><b>' + nl + '</b>lived</span></div>' +
-      L.map((x,i) => '<div class="dwzc' + (x.s === "lived" ? " lived" : "") + '"><div class="em">' + esc(x.e || "✨") + '</div><div><b>' + esc(x.t) + '</b><div class="w">' + esc(x.w || "pick a when") + '</div><div class="acts"><button class="' + (x.s === "booked" || x.s === "lived" ? "on" : "") + '" data-dzb="' + i + '">Booked · +20</button><button class="' + (x.s === "lived" ? "on" : "") + '" data-dzl="' + i + '">Lived it · +50</button></div></div></div>').join("") +
+      '<div class="dwzstat"><span><b>' + L.length + '</b>on the list</span><span><b>' + nl + '</b>lived</span></div>' +
+      L.map((x,i) => '<div class="dwzc' + (x.s === "lived" ? " lived" : "") + '"><div class="em">' + esc(x.e || "✨") + '</div><div><b>' + esc(x.t) + '</b><div class="w">' + esc(x.w || "pick a when") + '</div><div class="acts"><button class="' + (x.s === "lived" ? "on" : "") + '" data-dzl="' + i + '">' + (x.s === "lived" ? "Lived it ✓" : "Lived it · +200") + '</button></div></div></div>').join("") +
       '<div class="dwzadd"><input class="field" id="dz-new" placeholder="Add a memory: where, who, when" enterkeyhint="done"><button class="btn solid" id="dz-add">Add · +5</button></div>' + (dz.note ? '<div class="small" style="margin-top:8px">' + esc(dz.note) + '</div>' : ""); }
+  // Things I'd love to do (29 Nov 2026, his ask: the someday list, own colour)
+  const lv = m.love || null;
+  $("mo-love").hidden = !lv;
+  if (lv){ const L = lv.items || [], nd = L.filter(x => x.s === "done").length;
+    $("mo-love").innerHTML = '<div class="lab"><span>Someday</span><span>the big ones</span></div><h2>Things I\'d love to do</h2>' + (lv.line ? '<div class="dwzline">' + esc(lv.line) + '</div>' : "") +
+      '<div class="dwzstat"><span><b>' + L.length + '</b>on the list</span><span><b>' + nd + '</b>done</span></div>' +
+      L.map((x,i) => '<div class="dwzc' + (x.s === "done" ? " lived" : "") + '"><div class="em">' + esc(x.e || "✨") + '</div><div><b>' + esc(x.t) + '</b><div class="w">' + esc(x.w || "someday") + '</div><div class="acts"><button class="' + (x.s === "done" ? "on" : "") + '" data-lvd="' + i + '">' + (x.s === "done" ? "Did it ✓" : "Did it · +200") + '</button></div></div></div>').join("") +
+      '<div class="dwzadd"><input class="field" id="lv-new" placeholder="Something you\'d love to do one day" enterkeyhint="done"><button class="btn solid" id="lv-add">Add · +5</button></div>'; }
   renderStmt();
   // Big wants
 
@@ -614,13 +624,20 @@ document.addEventListener("click", e => {
 function dzSave(L){ const m = get("meta","money") || {}; update("meta","money",{dwz:Object.assign({}, m.dwz || {}, {for:L})}); }
 const DZ_EM = [["morocco|marrakech","🐪"],["bernab|madrid|football|match","⚽"],["watch|geneva|rolex|patek","⌚"],["ski|snow|alps","🏔️"],["beach|sea|island|surf","🏝️"],["japan|tokyo","🗾"],["concert|festival|music","🎶"],["mum|family|rafiq","❤️"]];
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-dzb],[data-dzl]"); if (b){ const L = (((get("meta","money") || {}).dwz || {}).for || []).map(x => Object.assign({}, x)), i = Number(b.dataset.dzb ?? b.dataset.dzl), x = L[i]; if (!x) return;
-    const lived = b.dataset.dzl != null, id = slug(x.t);
-    if (lived){ const on = x.s !== "lived"; x.s = on ? "lived" : "booked"; xpTick("dzl-" + id, on, {key:"dwz", label:"Lived: " + x.t, xp:50}, b); if (on) xpTick("dzb-" + id, true, {key:"dwz", label:"Booked: " + x.t, xp:20}, null); }
-    else { const on = !(x.s === "booked" || x.s === "lived"); x.s = on ? "booked" : "dream"; xpTick("dzb-" + id, on, {key:"dwz", label:"Booked: " + x.t, xp:20}, b); if (!on) xpTick("dzl-" + id, false); }
+  const b = e.target.closest("[data-dzl]"); if (b){ const L = (((get("meta","money") || {}).dwz || {}).for || []).map(x => Object.assign({}, x)), i = Number(b.dataset.dzl), x = L[i]; if (!x) return;
+    const on = x.s !== "lived"; x.s = on ? "lived" : "dream"; xpTick("dzl-" + slug(x.t), on, {key:"dwz", label:"Lived: " + x.t, xp:200}, b);
     dzSave(L); return; }
   if (e.target.closest("#dz-add")){ const t = $("dz-new").value.trim(); if (!t) return; const L = (((get("meta","money") || {}).dwz || {}).for || []).slice(), em = (DZ_EM.find(([r]) => new RegExp(r,"i").test(t)) || [0,"✨"])[1];
     L.push({t, w:"", e:em, s:"dream", at:todayIso()}); dzSave(L); xpTick("dza-" + slug(t), true, {key:"dwz", label:"New memory: " + t.slice(0,30), xp:5}, e.target); $("dz-new").value = ""; return; }
+});
+
+/* ---------- Things I'd love to do actions ---------- */
+function lvSave(L){ const m = get("meta","money") || {}; update("meta","money",{love:Object.assign({}, m.love || {}, {items:L})}); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-lvd]"); if (b){ const L = (((get("meta","money") || {}).love || {}).items || []).map(x => Object.assign({}, x)), x = L[Number(b.dataset.lvd)]; if (!x) return;
+    const on = x.s !== "done"; x.s = on ? "done" : "someday"; xpTick("lvd-" + slug(x.t), on, {key:"love", label:"Did it: " + x.t, xp:200}, b); lvSave(L); return; }
+  if (e.target.closest("#lv-add")){ const t = $("lv-new").value.trim(); if (!t) return; const L = (((get("meta","money") || {}).love || {}).items || []).slice(), em = (DZ_EM.find(([r]) => new RegExp(r,"i").test(t)) || [0,"🌱"])[1];
+    L.push({t, w:"", e:em, s:"someday", at:todayIso()}); lvSave(L); xpTick("lva-" + slug(t), true, {key:"love", label:"New someday: " + t.slice(0,30), xp:5}, e.target); $("lv-new").value = ""; return; }
 });
 
 /* ---------- Monthly Wrapped (29 Nov 2026, his ask: Spotify Wrapped for the month, ready on the 1st) ---------- */

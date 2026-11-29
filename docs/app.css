@@ -438,3 +438,15 @@ form.g .full{grid-column:1/-1}
   .tabs nav{max-width:720px}
   .sheetin{max-width:720px}
 }
+
+/* Someday list (29 Nov 2026): sea-green to indigo, sits under the warm Die with Zero card */
+.dwz.love{background:linear-gradient(150deg,rgba(110,230,200,.26),rgba(80,170,220,.2) 50%,rgba(150,120,255,.24));border-color:rgba(180,240,225,.26)}
+.dwz.love .dwzc{border-top-color:rgba(190,245,230,.16)}
+/* Ways to save, clearer rows (29 Nov 2026) */
+.srow b i{display:block;font:500 11px/1.2 inherit;font-family:inherit;font-style:normal;color:var(--muted);margin-top:2px}
+.srow .st{display:block}
+.srow .how{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.srow .tag{display:inline-block;margin:6px 0 0}
+.kept{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.kb{min-height:32px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,179,107,.45);background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+.kb.on{background:var(--warn);color:#2a1503;border-color:transparent}
