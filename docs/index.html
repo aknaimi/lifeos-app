@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 </head>
 <body>
 <div class="sync" id="sync" hidden></div>
@@ -43,6 +43,7 @@
       <div class="badges" id="home-badges" style="margin-top:8px"></div>
     </details>
   </section>
+  <button class="panel wrapban" id="home-wrapped" hidden></button>
   <a class="panel evening" id="home-tonight" href="#tonight"></a>
   <section class="panel" id="home-daily"></section>
   <a class="panel evhome" id="home-events" href="#people" hidden></a>
@@ -105,12 +106,12 @@
 <!-- MONEY -->
 <main class="view" id="v-money" hidden>
   <div class="top"><span class="brand">Money</span><span class="small" id="mo-updated"></span></div>
+  <section class="panel dwz" id="mo-dwz" hidden></section>
   <section class="tiles" id="mo-tiles"></section>
   <section class="panel" id="mo-income"></section>
   <section class="panel"><div class="lab"><span>Where it goes · each month</span><span id="mo-burn"></span></div><div id="mo-parts"></div><div class="toast" id="mo-toast" aria-live="polite"></div></section>
   <section class="panel soon" id="mo-soon"></section>
   <section class="panel save" id="mo-save"></section>
-  <section class="panel" id="mo-dwz" hidden></section>
 </main>
 
 <!-- THINK -->
@@ -240,6 +241,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=17"></script>
+<div class="wrapov" id="wrapov" hidden><div class="wrbars" id="wr-bars"></div><button class="x wrx" id="wr-x" aria-label="Close">×</button><div class="wrslide" id="wr-slide"></div><div class="wrhint small">tap to go on</div></div>
+<script src="app.js?v=18"></script>
 </body>
 </html>

@@ -389,3 +389,45 @@ form.g .full{grid-column:1/-1}
 .addfold summary::-webkit-details-marker{display:none}
 .panel.run input::placeholder{color:var(--muted);opacity:.6}
 .evrow .evbtns .x{flex:none}
+
+/* Die with Zero hero (29 Nov 2026) */
+.dwz{background:linear-gradient(150deg,rgba(255,196,120,.34),rgba(255,120,150,.22) 45%,rgba(120,140,255,.24));border-color:rgba(255,220,180,.28)}
+.dwz h2{font:400 34px/1.05 "Instrument Serif",serif;margin:2px 0 6px}
+.dwz .dwzline{font-size:14px;color:var(--fg);opacity:.9}
+.dwzc{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-top:1px solid rgba(255,230,200,.16)}
+.dwzc .em{font-size:28px;line-height:44px;text-align:center;background:rgba(255,255,255,.08);border-radius:14px}
+.dwzc b{font-weight:500;display:block}
+.dwzc .w{font-size:12px;color:var(--muted)}
+.dwzc .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.dwzc .acts button{min-height:34px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:13px;cursor:pointer}
+.dwzc .acts button.on{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.dwzc.lived b{text-decoration:line-through;opacity:.7}
+.dwzadd{display:flex;gap:8px;margin-top:12px}
+.dwzstat{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:8px 0 2px}
+.dwzstat b{color:var(--fg);font-weight:600;margin-right:3px}
+/* Monthly Wrapped */
+.wrapban{display:block;width:100%;text-align:left;cursor:pointer;background:linear-gradient(120deg,#ff5f9e,#ffb347 50%,#7c5cff);color:#140612;border:0}
+.wrapban b{display:block;font:400 26px/1.1 "Instrument Serif",serif}
+.wrapban.seen{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+.wrapban.seen b{font-size:18px}
+.wrapov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 20px 24px;transition:background .5s}
+.wrapov[hidden]{display:none}
+.wrbars{display:flex;gap:4px}
+.wrbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.wrbars i.on{background:#fff}
+.wrx{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 20px);color:#fff;font-size:26px}
+.wrslide{flex:1;display:flex;flex-direction:column;justify-content:center;color:#fff;animation:wrin .45s ease}
+.wrslide .k{font-size:14px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.wrslide .big{font:400 64px/1 "Instrument Serif",serif;margin:12px 0}
+.wrslide .sub{font-size:17px;opacity:.92;max-width:30ch}
+.wrslide ol{list-style:none;padding:0;margin:22px 0 0;counter-reset:w}
+.wrslide li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.22);font-size:16px}
+.wrslide li span{opacity:.8;font-variant-numeric:tabular-nums}
+.wrhint{text-align:center;color:rgba(255,255,255,.7)}
+.wg1{background:linear-gradient(160deg,#1db954,#0b3d2a)}
+.wg2{background:linear-gradient(160deg,#ff5f9e,#5b1a6b)}
+.wg3{background:linear-gradient(160deg,#ffb347,#a83c1d)}
+.wg4{background:linear-gradient(160deg,#4f8bff,#1b1f5e)}
+.wg5{background:linear-gradient(160deg,#7c5cff,#26104f)}
+.wg6{background:linear-gradient(160deg,#f6d365,#fda085 60%,#e0457b)}
+@keyframes wrin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}

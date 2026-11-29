@@ -114,9 +114,14 @@ function logWin(w, toastEl, el){
   if (toastEl) toast(toastEl, "Logged: " + esc(w.label) + " +" + w.xp, () => del("wins", id));
   return id;
 }
+// One win per action, keyed by id, so a tap never scores twice and untapping takes it back (29 Nov 2026: XP on everything).
+function xpTick(id, on, w, el){ const cur = get("wins", id);
+  if (on){ if (!cur){ set("wins", id, {key:w.key, label:w.label, xp:w.xp, date:todayIso(), at:nowIso(), synced:false}); pop(w.xp, el); } }
+  else if (cur && !cur.synced) del("wins", id); }
 function capture(text, toastEl){
   text = String(text || "").trim(); if (!text) return false;
-  add("thoughts", {t:text, at:nowIso(), date:todayIso(), thread:"", src:"app"});
+  const tid = add("thoughts", {t:text, at:nowIso(), date:todayIso(), thread:"", src:"app"});
+  if (all("wins").filter(w => w.key === "note" && w.date === todayIso()).length < 5) xpTick("note-" + tid, true, {key:"note", label:"Note captured", xp:2}, null);
   toastEl.textContent = "Saved. It shows under New notes; pick a theme, or Saturday's /life files it and reads it with the rest." + (new Date().getHours() >= 21 ? " Past 21:00. Phone off, alarm clock on?" : "");
   return true;
 }
@@ -137,7 +142,7 @@ const liveTxt = m => m && m.k ? weekCount(m.k) + " of " + (m.n || "?") + " this 
 function questsNow(){ const h = home(); let q = h.quests || null; if (h.questsNext && h.questsNext.week && mondayIso() >= h.questsNext.week) q = h.questsNext; return q; }
 const MORE_WINS = [
   {key:"read",label:"Read 20 pages",xp:10},{key:"post",label:"Posted on X or LinkedIn",xp:20},{key:"nidra",label:"Yoga Nidra",xp:10},
-  {key:"up6",label:"Up at 06:00",xp:10},{key:"phonefree",label:"Phone-free morning",xp:20},{key:"offday",label:"Offline day",xp:30},
+  {key:"phonefree",label:"Phone-free morning",xp:20},{key:"offday",label:"Offline day",xp:30},
   {key:"sauna",label:"Sauna",xp:10},{key:"family",label:"Called family",xp:10},{key:"giftsent",label:"Sent a gift",xp:20},
   {key:"prep",label:"Cooked or prep day",xp:10},{key:"pen",label:"Wrote with a pen",xp:10},{key:"learn",label:"Learned something new",xp:10},
   {key:"museum",label:"Museum or gallery",xp:20},{key:"kind",label:"Was kind to myself",xp:10}];
@@ -177,9 +182,10 @@ function renderHome(){
   $("home-bonus").innerHTML = (h.boss ? '<span class="bchip"><b>Boss</b> ' + esc(h.boss.name) + (h.boss.status === "won" ? " ✓" : "") + '</span>' : "") + '<span class="bchip"><b>' + earned + '</b> badges</span>';
 
   // Tonight card
-  const td = tonightDoc(), wn = (td.wins||[]).filter(Boolean).length, gn = (td.grateful||[]).filter(Boolean).length, tdx = td.xp != null ? td.xp : 2*Math.min(wn+gn, 8), done = tonightDays();
+  const td = tonightDoc(), wn = (td.wins||[]).filter(Boolean).length, gn = (td.grateful||[]).filter(Boolean).length, tdx = td.xp != null ? td.xp : 2*Math.min(wn+gn, 10), done = tonightDays();
   const dayN = done.includes(todayIso()) ? done.length : done.length + 1;
-  $("home-tonight").innerHTML = '<div class="lab"><span>Tonight' + (new Date().getHours() < 18 ? " · from 18:00" : "") + '</span><span>day ' + Math.min(dayN,30) + ' of 30</span></div><div class="focus-s">' + (td.done ? "Saved tonight · +" + tdx : "Today's wins, no matter how small") + '</div><div class="small">' + (td.done ? wn + ' wins · ' + gn + ' grateful · tap to add' : '5 wins · 3 grateful · +2 a line')  + '</div>';
+  $("home-tonight").innerHTML = '<div class="lab"><span>Tonight' + (new Date().getHours() < 18 ? " · from 18:00" : "") + '</span><span>day ' + Math.min(dayN,30) + ' of 30</span></div><div class="focus-s">' + (td.done ? "Saved tonight · +" + tdx : "Today's wins, no matter how small") + '</div><div class="small">' + (td.done ? wn + ' wins · ' + gn + ' grateful · tap to add' : '5 wins · 5 grateful · +2 a line')  + '</div>';
+  renderWrapBanner();
 
   // Naimi Wisdom: one direct block (27 Nov 2026: monthly to-dos + ideas, not a list, nothing flashing)
   const nm = todayIso().slice(0,7), nwd = get("nw", nm) || {}, NWT = [["upload","Upload this month's photos and footage to Drive or the MacBook drop zone"],["friends","Send your latest video to 3 friends, ask for one note each"]], nwNext = NWT.find(x => !nwd[x[0]]), nIdeas = all("nwIdeas").length;
@@ -216,7 +222,7 @@ function renderHome(){
   if (todayIso() <= wakeUntil()){
     const wd = isos.map(d => get("wake", d)), today = get("wake", todayIso());
     const hgt = t => { if (!t) return 0; const [H,M] = t.split(":").map(Number), mins = H*60+M; return Math.max(12, Math.min(100, 100 - (mins - 330)/3)); };
-    fourth = '<button class="tile3 wake" id="home-wake"><div class="hd"><span>Wake · goal 06:00</span></div><div class="wbars">' + wd.map((w,i) => '<span class="wb' + (w ? (w.t <= "06:15" ? " ok" : " late") : "") + (isos[i] === todayIso() ? " today" : "") + '" data-wd="' + isos[i] + '"><i style="height:' + (w ? hgt(w.t) : 8) + '%"></i><em>' + "MTWTFSS"[i] + '</em></span>').join("") + '</div><div class="small">' + (today ? "Up at <b>" + esc(today.t) + "</b> today · tap a day to change it" : "Tap when you're up · tap a day to fix it") + '</div></button>';
+    fourth = '<button class="tile3 wake" id="home-wake"><div class="hd"><span>Wake · goal 06:00</span></div><div class="wbars">' + wd.map((w,i) => '<span class="wb' + (w ? (w.t <= "06:15" ? " ok" : " late") : "") + (isos[i] === todayIso() ? " today" : "") + '" data-wd="' + isos[i] + '"><i style="height:' + (w ? hgt(w.t) : 8) + '%"></i><em>' + "MTWTFSS"[i] + '</em></span>').join("") + '</div><div class="small">' + (today ? "Up at <b>" + esc(today.t) + "</b> today · double tap to change" : "Tap when you're up · double tap to change") + '</div></button>';
   } else {
     const steps = all("admin"), nx = steps.filter(s => s.state !== "done").sort((a,c) => (a.order||0)-(c.order||0)).find(s => s.state === "you" || s.state === "due");
     fourth = '<a class="tile3" href="#admin"><div class="hd"><span>To do</span><span>›</span></div><div><div class="n">' + esc(nx ? nx.t.split(" ").slice(0,2).join(" ") : "Clear") + '</div><div class="small">' + steps.filter(s => s.state === "done").length + ' of ' + steps.length + ' done</div></div></a>';
@@ -260,7 +266,9 @@ document.addEventListener("click", e => {
     return; }
   const hbb = e.target.closest("[data-hab]");
   if (hbb && hbb.dataset.hab === "breath" && !((get("daily", todayIso()) || {}).done || []).includes("breath")){ brOpen(); return; }
-  if (hbb){ const d = todayIso(), cur = Object.assign({date:d}, get("daily", d) || {}), done = (cur.done || []).slice(), i = done.indexOf(hbb.dataset.hab); if (i >= 0) done.splice(i,1); else { done.push(hbb.dataset.hab); pop("✓", hbb); } cur.done = done; set("daily", d, cur); return; }
+  if (hbb){ const d = todayIso(), cur = Object.assign({date:d}, get("daily", d) || {}), done = (cur.done || []).slice(), i = done.indexOf(hbb.dataset.hab); const hid = hbb.dataset.hab, hdef = habits().find(x => x.id === hid) || {t:hid}; if (i >= 0) done.splice(i,1); else done.push(hid); cur.done = done; set("daily", d, cur);
+    const dup = hid.startsWith("read") && all("wins").some(w => w.key === "read" && w.date === d && !String(w.id||"").startsWith("hab-"));
+    if (!dup) xpTick("hab-" + hid + "-" + d, i < 0, {key:"habit", label:hdef.t, xp:5}, hbb); else if (i < 0) pop("✓", hbb); return; }
   if (e.target.closest("#home-breathe")){ brOpen(); return; }
   if (e.target.closest("#home-editHabs")){ habEdit = habits().map(x => Object.assign({}, x)); habRender(); $("hsheet").hidden = false; return; }
   const sh = e.target.closest("[data-shop]"); if (sh){ const it = get("shop", sh.dataset.shop); if (!it) return; update("shop", sh.dataset.shop, {done:!it.done, doneAt:it.done ? "" : nowIso()});
@@ -272,7 +280,9 @@ document.addEventListener("click", e => {
   if (wk){ const wdb = e.target.closest("[data-wd]"), d = wdb ? wdb.dataset.wd : todayIso(), cur = get("wake", d), n = new Date();
     if (wdb && d > todayIso()) return;
     wakeDay = d; $("wsheet-q").textContent = d === todayIso() ? "What time were you up?" : "What time were you up on " + new Date(d + "T12:00:00").toLocaleDateString("en-GB",{weekday:"long"}) + "?";
-    if (!wdb && !cur && n.getHours() < 12){ const t2 = pad(n.getHours()) + ":" + pad(n.getMinutes()); set("wake", d, {date:d, t:t2, at:nowIso()}); pop(t2 <= "06:15" ? "On goal ✓" : "Up " + t2, wk); $("home-tileToast").textContent = "Up at " + t2 + ". Logged. Tap again to change it."; return; }
+    const dbl = Date.now() - wakeTap < 400; wakeTap = Date.now();
+    if (!wdb && !dbl){ if (!cur){ const t2 = pad(n.getHours()) + ":" + pad(n.getMinutes()); set("wake", d, {date:d, t:t2, at:nowIso()}); wakeXp(d, t2, wk); $("home-tileToast").textContent = "Up at " + t2 + ". Logged. Double tap to change it."; }
+      else $("home-tileToast").textContent = "Up at " + cur.t + " today. Double tap to change it."; return; }
     $("wsheet-t").value = cur ? cur.t : "06:00"; $("wsheet").hidden = false; return; }
   const buy = e.target.closest("[data-buy]");
   if (buy){ const g = get("giftIdeas", buy.dataset.buy); if (!g) return; const id = buy.dataset.buy, now = nowIso();
@@ -285,10 +295,13 @@ document.addEventListener("click", e => {
 $("wsheet-cancel").addEventListener("click", () => { $("wsheet").hidden = true; });
 $("wsheet").addEventListener("click", e => { if (e.target.id === "wsheet") $("wsheet").hidden = true; });
 $("wsheet-t").addEventListener("input", () => { const v = $("wsheet-t").value; $("wsheet-note").textContent = v && v <= "06:15" ? "On goal. Nice." : "Goal: 06:00"; });
-$("wsheet-save").addEventListener("click", () => { const v = $("wsheet-t").value, d = wakeDay || todayIso(); if (!/^\d{2}:\d{2}$/.test(v)) return; set("wake", d, Object.assign({}, get("wake", d) || {}, {date:d, t:v, at:nowIso()})); $("wsheet").hidden = true; $("home-tileToast").textContent = "Up at " + v + (d === todayIso() ? "" : " on " + fmt(d)) + ". Saved."; });
+$("wsheet-save").addEventListener("click", () => { const v = $("wsheet-t").value, d = wakeDay || todayIso(); if (!/^\d{2}:\d{2}$/.test(v)) return; set("wake", d, Object.assign({}, get("wake", d) || {}, {date:d, t:v, at:nowIso()})); wakeXp(d, v, null); $("wsheet").hidden = true; $("home-tileToast").textContent = "Up at " + v + (d === todayIso() ? "" : " on " + fmt(d)) + ". Saved."; });
 $("home-ring").addEventListener("click", () => { $("home-stats").open = !$("home-stats").open; });
 
-let wakeDay = null, offEdit = null;
+let wakeDay = null, offEdit = null, wakeTap = 0;
+function wakeXp(d, t, el){ const ok = t <= "06:15", id = "wake-" + d, cur = get("wins", id);
+  if (cur && !cur.synced) del("wins", id); if (cur && cur.synced) return;
+  set("wins", id, {key:"wake", label:ok ? "Up on goal · " + t : "Up · " + t, xp:ok ? 10 : 5, date:d, at:nowIso(), synced:false}); if (el) pop(ok ? 10 : 5, el); }
 $("shop-form").addEventListener("submit", e => { e.preventDefault(); $("shop-t").value.split(",").map(x => x.trim()).filter(Boolean).filter(t => !shopHas(t)).forEach(t => add("shop", {t, done:false, at:nowIso()})); $("shop-t").value = ""; $("shop-t").focus(); });
 const OFF_BG = ["linear-gradient(160deg,#1f6fb2,#47b3e0)","linear-gradient(160deg,#7a3b1f,#e0955a)","linear-gradient(160deg,#36553a,#9bb874)","linear-gradient(160deg,#5e4033,#d8b48a)","linear-gradient(160deg,#1b1b2f,#8a5cf6)","linear-gradient(160deg,#6b2c4a,#e07aa0)"];
 function offRender(){ $("fsheet-rows").innerHTML = offEdit.map((x,i) => '<div class="er"><input class="field" data-fi="' + i + '" data-ff="em" value="' + esc(x.em || "") + '" aria-label="Emoji" style="text-align:center"><input class="field" data-fi="' + i + '" data-ff="name" value="' + esc(x.name) + '" aria-label="Name"><button class="x" data-fdel="' + i + '" aria-label="Remove ' + esc(x.name) + '">×</button></div>').join(""); }
@@ -343,7 +356,7 @@ function brStop(){ clearTimeout(brT); clearInterval(brTick); brT = brTick = null
 function brDone(full){ const mins = Math.round((Date.now() - brStart)/6000)/10; brStop(); if (full) brTone("end");
   if (mins >= 1){ const d = todayIso(), cur = Object.assign({date:d}, get("daily", d) || {}), done = (cur.done || []).slice();
     if (habits().some(x => x.id === "breath") && !done.includes("breath")) done.push("breath");
-    cur.done = done; cur.breath = Math.round(((cur.breath || 0) + mins)*10)/10; set("daily", d, cur); }
+    cur.done = done; cur.breath = Math.round(((cur.breath || 0) + mins)*10)/10; set("daily", d, cur); xpTick("hab-breath-" + d, true, {key:"habit", label:"Breathwork", xp:5}, null); }
   $("br-word").textContent = mins >= 1 ? (full ? "Done. " : "Stopped. ") + Math.round(mins) + " min" : "Stopped"; $("br-left").textContent = mins >= 1 ? "Breathwork ticked for today" : "Under a minute, nothing logged";
   $("br-orb").style.transitionDuration = "1.5s"; $("br-orb").classList.remove("big"); $("br-run").hidden = true;
   setTimeout(() => { if (!brT) { $("br-setup").hidden = false; } }, 2500); }
@@ -382,21 +395,21 @@ function renderTonight(){
   const dayN = Math.min(30, Math.round((new Date(d+"T12:00:00") - s)/86400000) + 1);
   $("tn-day").textContent = "day " + dayN + " · " + done.length + " done";
   $("tn-dots").innerHTML = [...Array(30)].map((_,i) => { const di = new Date(s); di.setDate(s.getDate()+i); const iso = localIso(di); return '<i class="' + (done.includes(iso) ? "ok" : iso === d ? "now" : iso < d ? "miss" : "") + '" title="' + iso + '"></i>'; }).join("");
-  const N = {wins:5, grateful:3};
+  const N = {wins:5, grateful:5};
   const box = (k, el) => { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tk === k) return; $(el).innerHTML = [...Array(N[k])].map((_,i) => '<input class="field line" data-tk="' + k + '" data-ti="' + i + '" placeholder="' + (i+1) + '." value="' + esc(tnDraft[k][i] || "") + '" enterkeyhint="next">').join(""); };
   box("wins","tn-wins"); box("grateful","tn-grat");
   const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length;
-  $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 3";
+  $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5";
   $("tn-done").textContent = doc.done ? "Saved · +" + (doc.xp || 0) + " ✓ (tap to update)" : "Save tonight · +" + 2*(wn+gn);
   $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && (t.wins||[]).some(Boolean)).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small" style="padding:0 0 10px">' + (t.wins||[]).filter(Boolean).map(x => "· " + esc(x)).join("<br>") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
 }
 function tnSave(){ const d = tnDraft.date, cur = get("tonight", d) || {}; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, at:nowIso()})); }
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.tk; if (!k) return; tnDraft[k][Number(e.target.dataset.ti)] = e.target.value;
-  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length; $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 3"; $("tn-done").textContent = "Save tonight · +" + 2*(wn+gn);
+  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length; $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-done").textContent = "Save tonight · +" + 2*(wn+gn);
   clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.tk){ e.preventDefault(); const n = e.target.nextElementSibling; if (n) n.focus(); else e.target.blur(); } });
 $("tn-done").addEventListener("click", () => {
-  const d = tnDraft.date, n = tnDraft.wins.slice(0,5).filter(x => x && x.trim()).length + tnDraft.grateful.slice(0,3).filter(x => x && x.trim()).length, cur = get("tonight", d) || {};
+  const d = tnDraft.date, n = tnDraft.wins.slice(0,5).filter(x => x && x.trim()).length + tnDraft.grateful.slice(0,5).filter(x => x && x.trim()).length, cur = get("tonight", d) || {};
   if (!n){ $("tn-toast").textContent = "Write one line, even a small one."; return; }
   clearTimeout(tnTimer); const wid = "tonight-" + d, old = cur.win && cur.win !== wid ? get("wins", cur.win) : null, prev = cur.xp != null ? cur.xp : (old ? Number(old.xp)||0 : 0), xp = Math.max(2*n, prev), gain = xp - prev;
   if (old) del("wins", cur.win);
@@ -501,7 +514,7 @@ function renderBody(){
   // Fuel
   const F = [{k:"wcr",t:"Morning water + creatine 10 g"},{k:"breakfast",t:"Breakfast"},{k:"lunch",t:"Lunch"},{k:"dinner",t:"Dinner"},{k:"shake",t:"Protein yogurt"}];
   const td = get("fuel", todayIso()) || {};
-  $("body-fuelN").textContent = "Food today · " + F.filter(f => td[f.k]).length + " of " + F.length;
+  $("body-fuelN").textContent = "Food today · " + F.filter(f => td[f.k]).length + " of " + F.length + " · +2 each";
   $("body-fuel").innerHTML = F.map(f => '<button class="chip sm' + (td[f.k] ? " on" : "") + '" data-fuel="' + esc(f.k) + '">' + (td[f.k] ? "✓ " : "") + esc(f.t) + '</button>').join("");
   // Weight
   const ws = all("weights").filter(w => w.kg).sort((a,c) => String(a.date).localeCompare(String(c.date)));
@@ -514,7 +527,7 @@ document.addEventListener("click", e => {
   const sm = e.target.closest("[data-same]"); if (sm){ const l = lastFor(sm.dataset.same); if (!l) return; const d = draft[sm.dataset.same] || {}; draft[sm.dataset.same] = (d.kg === l.kg && d.reps === l.reps) ? {} : {kg:l.kg, reps:l.reps}; render(); return; }
   const p = e.target.closest("[data-pick]"); if (p){ pick = p.dataset.pick; draft = {}; render(); return; }
   const s = e.target.closest("[data-str]"); if (s){ strEx = s.dataset.str; render(); return; }
-  const f = e.target.closest("[data-fuel]"); if (f){ const d = todayIso(), cur = Object.assign({}, get("fuel", d) || {}); cur[f.dataset.fuel] = !cur[f.dataset.fuel]; cur.date = d; set("fuel", d, cur); }
+  const f = e.target.closest("[data-fuel]"); if (f){ const d = todayIso(), cur = Object.assign({}, get("fuel", d) || {}); cur[f.dataset.fuel] = !cur[f.dataset.fuel]; cur.date = d; set("fuel", d, cur); xpTick("fuel-" + f.dataset.fuel + "-" + d, cur[f.dataset.fuel], {key:"fuel", label:"Fuel · " + f.textContent.replace(/^✓ /,""), xp:2}, f); }
 });
 $("body-ex").addEventListener("input", e => { const i = e.target.closest(".num"); if (!i) return; (draft[i.dataset.n] = draft[i.dataset.n] || {})[i.dataset.f] = i.value === "" ? "" : Number(i.value);
   const row = i.closest(".ex"), l = lastFor(i.dataset.n), d = draft[i.dataset.n]; row.classList.toggle("beat", !!(l && d.kg !== "" && d.reps !== "" && d.kg != null && d.reps != null && (d.kg > l.kg || (d.kg >= l.kg && d.reps > l.reps)))); });
@@ -528,7 +541,7 @@ $("body-finish").addEventListener("click", () => {
 });
 $("body-saveKg").addEventListener("click", () => { const v = parseFloat($("body-kg").value);
   if (!(v >= 40 && v <= 150)){ $("body-kgToast").textContent = "Enter your weight in kg, like 76.4."; return; }
-  set("weights", todayIso(), {date:todayIso(), kg:Math.round(v*10)/10, synced:false}); $("body-kg").value = ""; $("body-kgToast").textContent = "Saved " + (Math.round(v*10)/10) + " kg."; });
+  set("weights", todayIso(), {date:todayIso(), kg:Math.round(v*10)/10, synced:false}); $("body-kg").value = ""; const had = !!get("wins", "kg-" + todayIso()); xpTick("kg-" + todayIso(), true, {key:"weigh", label:"Weighed in", xp:5}, $("body-saveKg")); $("body-kgToast").textContent = "Saved " + (Math.round(v*10)/10) + " kg." + (had ? "" : " +5"); });
 
 /* ---------- Money ---------- */
 function subsPart(m){ return ((m.burn || {}).parts || []).find(p => /subscri/i.test(p.t)); }
@@ -570,11 +583,15 @@ function renderMoney(){
   $("mo-save").hidden = !sv.length;
   const sl = m.saveLog || {}, mNow = todayIso().slice(0,7), MS = ["2026-11","2026-12","2027-01","2027-02","2027-03","2027-04"];
   $("mo-save").innerHTML = '<div class="lab"><span>Ways to save</span><span>' + esc(m.saveTotal || "") + '</span></div>' + sv.map((x,i) => { const k = x.k || String(i), log = sl[k] || {};
-    return '<div class="srow' + (x.done ? " sdone" : "") + '"><b>' + esc(x.v) + '</b><span>' + esc(x.t) + (x.done ? ' <em class="tag">done ✓</em>' : "") + '<span class="mdots">' + MS.map(mo => '<button class="md' + (log[mo] ? " on" : "") + (mo === mNow ? " now" : "") + '"' + (mo > mNow ? " disabled" : "") + ' data-sl="' + esc(k) + '" data-mo2="' + mo + '">' + MONTHS[Number(mo.slice(5))-1].slice(0,3) + '</button>').join("") + '</span></span></div>'; }).join("") + '<div class="small" style="margin-top:6px">Kept it that month? Tap the month.</div>';
-  // Die with Zero (27 Nov 2026, his idea)
+    return '<div class="srow' + (x.done ? " sdone" : "") + '"><b>' + esc(x.v) + '</b><span>' + esc(x.t) + (x.done ? ' <em class="tag">done ✓</em>' : "") + '<span class="mdots">' + MS.map(mo => '<button class="md' + (log[mo] ? " on" : "") + (mo === mNow ? " now" : "") + '"' + (mo > mNow ? " disabled" : "") + ' data-sl="' + esc(k) + '" data-mo2="' + mo + '">' + MONTHS[Number(mo.slice(5))-1].slice(0,3) + '</button>').join("") + '</span></span></div>'; }).join("") + '<div class="small" style="margin-top:6px">Kept it that month? Tap the month · +10.</div>';
+  // Die with Zero (27 Nov 2026, his idea; top of Money and made to look forward to, 29 Nov 2026)
   const dz = m.dwz || null;
   $("mo-dwz").hidden = !dz;
-  if (dz) $("mo-dwz").innerHTML = '<div class="lab"><span>Die with Zero</span><span>memory dividends</span></div><div class="focus-s">' + esc(dz.line || "") + '</div>' + (dz.note ? '<div class="small" style="margin-top:4px">' + esc(dz.note) + '</div>' : "") + (dz.for || []).map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.w || "") + '</span></span></div>').join("");
+  if (dz){ const L = dz.for || [], nl = L.filter(x => x.s === "lived").length, nb = L.filter(x => x.s === "booked").length;
+    $("mo-dwz").innerHTML = '<div class="lab"><span>Die with Zero</span><span>memory dividends</span></div><h2>Memories to spend on</h2><div class="dwzline">' + esc(dz.line || "") + '</div>' +
+      '<div class="dwzstat"><span><b>' + L.length + '</b>on the list</span><span><b>' + nb + '</b>booked</span><span><b>' + nl + '</b>lived</span></div>' +
+      L.map((x,i) => '<div class="dwzc' + (x.s === "lived" ? " lived" : "") + '"><div class="em">' + esc(x.e || "✨") + '</div><div><b>' + esc(x.t) + '</b><div class="w">' + esc(x.w || "pick a when") + '</div><div class="acts"><button class="' + (x.s === "booked" || x.s === "lived" ? "on" : "") + '" data-dzb="' + i + '">Booked · +20</button><button class="' + (x.s === "lived" ? "on" : "") + '" data-dzl="' + i + '">Lived it · +50</button></div></div></div>').join("") +
+      '<div class="dwzadd"><input class="field" id="dz-new" placeholder="Add a memory: where, who, when" enterkeyhint="done"><button class="btn solid" id="dz-add">Add · +5</button></div>' + (dz.note ? '<div class="small" style="margin-top:8px">' + esc(dz.note) + '</div>' : ""); }
   // Big wants
 
 }
@@ -586,11 +603,40 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-cut]");
   if (c){ const cuts = Object.assign({}, get("meta","subCuts") || {}), id = c.dataset.cut; if (cuts[id]) return;
     const aid = "cut-" + id; set("admin", aid, {t:"Cancel " + c.dataset.cutname.replace(/\s*\(.*\)$/,""), w:"Marked Cut in Money", state:"you", order:-Date.now()/1e9, date:"", src:"app"});
-    cuts[id] = aid; set("meta","subCuts", cuts); return; }
+    cuts[id] = aid; set("meta","subCuts", cuts); xpTick("cut-" + id, true, {key:"cut", label:"Cut " + c.dataset.cutname.replace(/\s*\(.*\)$/,""), xp:10}, c); return; }
   const k = e.target.closest("[data-keep]");
-  if (k){ const cuts = Object.assign({}, get("meta","subCuts") || {}), id = k.dataset.keep; if (!cuts[id]) return; del("admin", cuts[id]); delete cuts[id]; set("meta","subCuts", cuts); $("mo-toast").textContent = ""; return; }
+  if (k){ const cuts = Object.assign({}, get("meta","subCuts") || {}), id = k.dataset.keep; if (!cuts[id]) return; del("admin", cuts[id]); delete cuts[id]; set("meta","subCuts", cuts); xpTick("cut-" + id, false); $("mo-toast").textContent = ""; return; }
   const b = e.target.closest("[data-mo]"); if (b){ moMonth = Number(b.dataset.mo); render(); }
 });
+
+/* ---------- Die with Zero actions ---------- */
+function dzSave(L){ const m = get("meta","money") || {}; update("meta","money",{dwz:Object.assign({}, m.dwz || {}, {for:L})}); }
+const DZ_EM = [["morocco|marrakech","🐪"],["bernab|madrid|football|match","⚽"],["watch|geneva|rolex|patek","⌚"],["ski|snow|alps","🏔️"],["beach|sea|island|surf","🏝️"],["japan|tokyo","🗾"],["concert|festival|music","🎶"],["mum|family|rafiq","❤️"]];
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-dzb],[data-dzl]"); if (b){ const L = (((get("meta","money") || {}).dwz || {}).for || []).map(x => Object.assign({}, x)), i = Number(b.dataset.dzb ?? b.dataset.dzl), x = L[i]; if (!x) return;
+    const lived = b.dataset.dzl != null, id = slug(x.t);
+    if (lived){ const on = x.s !== "lived"; x.s = on ? "lived" : "booked"; xpTick("dzl-" + id, on, {key:"dwz", label:"Lived: " + x.t, xp:50}, b); if (on) xpTick("dzb-" + id, true, {key:"dwz", label:"Booked: " + x.t, xp:20}, null); }
+    else { const on = !(x.s === "booked" || x.s === "lived"); x.s = on ? "booked" : "dream"; xpTick("dzb-" + id, on, {key:"dwz", label:"Booked: " + x.t, xp:20}, b); if (!on) xpTick("dzl-" + id, false); }
+    dzSave(L); return; }
+  if (e.target.closest("#dz-add")){ const t = $("dz-new").value.trim(); if (!t) return; const L = (((get("meta","money") || {}).dwz || {}).for || []).slice(), em = (DZ_EM.find(([r]) => new RegExp(r,"i").test(t)) || [0,"✨"])[1];
+    L.push({t, w:"", e:em, s:"dream", at:todayIso()}); dzSave(L); xpTick("dza-" + slug(t), true, {key:"dwz", label:"New memory: " + t.slice(0,30), xp:5}, e.target); $("dz-new").value = ""; return; }
+});
+
+/* ---------- Monthly Wrapped (29 Nov 2026, his ask: Spotify Wrapped for the month, ready on the 1st) ---------- */
+function wrapNow(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); const id = localIso(d).slice(0,7), w = get("wrapped", id); return w && (w.slides || []).length ? Object.assign({id}, w) : null; }
+function renderWrapBanner(){ const w = wrapNow(), el = $("home-wrapped"); if (!el) return; const day = new Date().getDate();
+  if (!w || (w.seen && day > 7)){ el.hidden = true; return; }
+  el.hidden = false; el.className = "panel wrapban" + (w.seen ? " seen" : "");
+  el.innerHTML = w.seen ? '<span class="small">Wrapped</span><b>Watch your ' + esc(w.month) + ' again ›</b>' : '<span class="small" style="color:inherit;opacity:.8">🎁 Just landed</span><b>Your ' + esc(w.month) + ' Wrapped is ready</b><span style="font-size:13px">' + (w.slides.length) + ' slides · tap to open</span>'; }
+let wrI = 0, wrD = null;
+function wrShow(){ const sl = wrD.slides[wrI]; $("wrapov").className = "wrapov " + (sl.bg || "wg" + (wrI % 6 + 1));
+  $("wr-bars").innerHTML = wrD.slides.map((_,i) => '<i class="' + (i <= wrI ? "on" : "") + '"></i>').join("");
+  $("wr-slide").innerHTML = '<div class="k">' + esc(sl.kick || "") + '</div>' + (sl.big ? '<div class="big">' + esc(sl.big) + '</div>' : "") + (sl.sub ? '<div class="sub">' + esc(sl.sub) + '</div>' : "") + ((sl.items || []).length ? '<ol>' + sl.items.map(x => '<li>' + esc(x.t) + (x.v ? '<span>' + esc(x.v) + '</span>' : "") + '</li>').join("") + '</ol>' : "");
+  const n = $("wr-slide"); n.style.animation = "none"; void n.offsetWidth; n.style.animation = ""; }
+function wrClose(){ $("wrapov").hidden = true; if (wrD && !wrD.seen) update("wrapped", wrD.id, {seen:true, seenAt:nowIso()}); }
+$("home-wrapped").addEventListener("click", () => { wrD = wrapNow(); if (!wrD) return; wrI = 0; $("wrapov").hidden = false; wrShow(); track("tap","wrapped.open"); });
+$("wr-x").addEventListener("click", e => { e.stopPropagation(); wrClose(); });
+$("wrapov").addEventListener("click", e => { if (!wrD) return; const back = e.clientX < innerWidth/3; if (back){ if (wrI > 0){ wrI--; wrShow(); } return; } if (wrI < wrD.slides.length - 1){ wrI++; wrShow(); } else wrClose(); });
 
 /* ---------- One Malmasson question a week (27 Nov 2026, his pick) ---------- */
 const qslug = q => slug(q).slice(0,40);
@@ -657,7 +703,7 @@ function renderThink(){
 $("think-save").addEventListener("click", () => { if (capture($("think-text").value, $("think-toast"))) $("think-text").value = ""; });
 $("think-text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("think-save").click(); } });
 document.addEventListener("click", e => {
-  const sb2 = e.target.closest("[data-sl]"); if (sb2){ const m = get("meta","money") || {}, log = Object.assign({}, m.saveLog || {}), k = sb2.dataset.sl, row = Object.assign({}, log[k] || {}); row[sb2.dataset.mo2] = !row[sb2.dataset.mo2]; log[k] = row; update("meta","money",{saveLog:log}); if (row[sb2.dataset.mo2]) pop("kept ✓", sb2); return; }
+  const sb2 = e.target.closest("[data-sl]"); if (sb2){ const m = get("meta","money") || {}, log = Object.assign({}, m.saveLog || {}), k = sb2.dataset.sl, row = Object.assign({}, log[k] || {}); row[sb2.dataset.mo2] = !row[sb2.dataset.mo2]; log[k] = row; update("meta","money",{saveLog:log}); const sv = (m.save || []).find((x,i) => (x.k || String(i)) === k) || {}; xpTick("save-" + k + "-" + sb2.dataset.mo2, !!row[sb2.dataset.mo2], {key:"saved", label:"Kept a saving · " + String(sv.t || k).slice(0,30), xp:10}, sb2); return; }
   const pb = e.target.closest("[data-pot]"); if (pb){ const m = get("meta","money") || {}, pots = Object.assign({}, m.pots2 || {}); pots[pb.dataset.pot] = Math.max(0, (pots[pb.dataset.pot] || 0) + Number(pb.dataset.amt)); update("meta","money",{pots2:pots}); return; }
   const g = e.target.closest("[data-theme]"); if (g){ openTheme = openTheme === g.dataset.theme ? null : g.dataset.theme; render(); return; }
   const f = e.target.closest("[data-file]"); if (f){ update("thoughts", f.dataset.file, {thread:f.dataset.to, filedBy:"you"}); return; }
