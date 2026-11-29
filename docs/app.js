@@ -592,6 +592,7 @@ function renderMoney(){
       '<div class="dwzstat"><span><b>' + L.length + '</b>on the list</span><span><b>' + nb + '</b>booked</span><span><b>' + nl + '</b>lived</span></div>' +
       L.map((x,i) => '<div class="dwzc' + (x.s === "lived" ? " lived" : "") + '"><div class="em">' + esc(x.e || "✨") + '</div><div><b>' + esc(x.t) + '</b><div class="w">' + esc(x.w || "pick a when") + '</div><div class="acts"><button class="' + (x.s === "booked" || x.s === "lived" ? "on" : "") + '" data-dzb="' + i + '">Booked · +20</button><button class="' + (x.s === "lived" ? "on" : "") + '" data-dzl="' + i + '">Lived it · +50</button></div></div></div>').join("") +
       '<div class="dwzadd"><input class="field" id="dz-new" placeholder="Add a memory: where, who, when" enterkeyhint="done"><button class="btn solid" id="dz-add">Add · +5</button></div>' + (dz.note ? '<div class="small" style="margin-top:8px">' + esc(dz.note) + '</div>' : ""); }
+  renderStmt();
   // Big wants
 
 }
@@ -934,3 +935,74 @@ document.querySelectorAll(".brand").forEach(b => { b.style.cursor = "pointer"; b
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 boot();
 })();
+
+/* ---------- Statement upload (29 Nov 2026, his ask): read the Revolut export on the phone, keep only monthly totals ---------- */
+const ST_CATS = [["Eating out",/restaurant|cafe|café|coffee|joe|juice|salad|burger|pizza|sushi|kebab|bar |brasserie|bistro|uber ?eats|deliveroo|boulangerie|paul|mcdonald|starbucks|cocodile|josam/i],
+  ["Groceries",/carrefour|monoprix|lidl|franprix|casino|intermarch|auchan|picard|prepmymeal|boucherie|hoggar|leclerc|spar/i],
+  ["Getting around",/uber|lime|bolt|sncf|trainline|lignes|tier|dott|taxi|ryanair|easyjet|airfrance|vueling|bus|metro|ratp|g7/i],
+  ["Subscriptions",/spotify|google|youtube|apple|icloud|amazon|prime|netflix|x corp|twitter|strong|revolut premium|openai|claude|anthropic|sfr|free mobile|orange/i],
+  ["Health and body",/malmasson|pharmac|doctor|médecin|metropolitan|gym|club|dentist|barber|coiff/i],
+  ["Home",/loyer|rent|edf|engie|insurance|assurance/i]];
+const stCat = d => (ST_CATS.find(([,r]) => r.test(d)) || ["Other"])[0];
+let stMsg = "";
+function stLoadLib(){ return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = () => no(new Error("lib")); document.head.appendChild(s); }); }
+function stParse(rows){
+  const months = {}; let skipped = 0;
+  rows.forEach(r => {
+    const k = Object.fromEntries(Object.entries(r).map(([a,b]) => [String(a).trim().toLowerCase(), b]));
+    const amt = Number(String(k["amount"] ?? "").replace(",", ".")), cur = String(k["currency"] || "EUR").toUpperCase(), state = String(k["state"] || "COMPLETED").toUpperCase();
+    const type = String(k["type"] || "").toUpperCase(), prod = String(k["product"] || "Current"), desc = String(k["description"] || "");
+    let date = k["completed date"] || k["started date"] || ""; if (date instanceof Date) date = date.toISOString(); date = String(date);
+    const mo = (date.match(/\d{4}-\d{2}/) || [""])[0]; if (!mo || !amt || state !== "COMPLETED") return;
+    if (cur !== "EUR"){ skipped++; return; }
+    if (!/current/i.test(prod)) return;                       // vault and savings moves are not spending
+    if (/EXCHANGE|TOPUP/.test(type)) return;
+    if (/pocket|vault|savings|invest|trading|to eur|to gbp|exchanged/i.test(desc)) return;
+    const M = months[mo] || (months[mo] = {month:mo, spend:0, cats:{}, merch:{}, n:0, refunds:0});
+    if (amt < 0){ const v = -amt + Math.abs(Number(String(k["fee"] || 0).replace(",", ".")) || 0), c = stCat(desc), t = desc.replace(/\s+/g," ").trim().slice(0,30);
+      M.spend += v; M.cats[c] = (M.cats[c] || 0) + v; const mm = M.merch[t] || (M.merch[t] = {t, v:0, n:0}); mm.v += v; mm.n++; M.n++; }
+    else if (/REFUND|CARD_REFUND/.test(type)) { M.spend -= amt; M.refunds += amt; }
+  });
+  return {months: Object.values(months).map(M => ({month:M.month, spend:Math.round(M.spend), cats:Object.fromEntries(Object.entries(M.cats).map(([a,b]) => [a, Math.round(b)])),
+    top:Object.values(M.merch).sort((a,b) => b.v - a.v).slice(0,8).map(x => ({t:x.t, v:Math.round(x.v), n:x.n})), n:M.n, at:nowIso()})), skipped};
+}
+async function stUpload(file){
+  stMsg = "Reading " + file.name + "…"; renderStmt();
+  try {
+    await stLoadLib();
+    const buf = await file.arrayBuffer(), wb = XLSX.read(buf, {type:"array", cellDates:true}), ws = wb.Sheets[wb.SheetNames[0]];
+    const res = stParse(XLSX.utils.sheet_to_json(ws, {defval:""}));
+    if (!res.months.length){ stMsg = "Couldn't find any euro spending in that file. Export the account statement as Excel or CSV from Revolut and try again."; renderStmt(); return; }
+    res.months.forEach(M => set("statements", M.month, M));
+    const last = res.months.sort((a,b) => a.month < b.month ? 1 : -1)[0];
+    xpTick("stmt-" + last.month, true, {key:"money", label:"Statement uploaded · " + last.month, xp:10}, null);
+    stMsg = "Saved " + res.months.length + " month" + (res.months.length > 1 ? "s" : "") + ". Only the totals are kept, not the transactions." + (res.skipped ? " " + res.skipped + " non-euro lines left out." : "");
+  } catch(err){ stMsg = "That didn't work (" + (err.message === "lib" ? "no connection to load the reader" : "file not readable") + "). Try the CSV export instead."; }
+  renderStmt();
+}
+function renderStmt(){
+  const el = $("mo-stmt"); if (!el) return;
+  const m = get("meta","money") || {}, sts = all("statements").sort((a,b) => a.id < b.id ? 1 : -1), s = sts[0];
+  const MI = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  let body = '<div class="lab"><span>This month\'s money</span><span>upload on the 6th</span></div>';
+  if (s){
+    const name = MI[Number(s.id.slice(5,7)) - 1] + " " + s.id.slice(0,4), inv = (m.months || []).slice(-1)[0], invV = inv ? inv.v : 0, net = invV*(1-TAX), INV = 500;
+    const left = Math.max(0, net - s.spend - INV), third = left/3, cats = Object.entries(s.cats || {}).sort((a,b) => b[1]-a[1]), hi = Math.max(1, ...cats.map(c => c[1]));
+    body += '<h2 style="margin:0 0 4px">' + esc(name) + ': ' + eur(s.spend) + ' spent</h2><div class="small" style="margin-bottom:10px">' + s.n + ' payments · vault moves, exchanges and investing left out</div>' +
+      cats.map(([c,v]) => '<div class="row sub"><span class="t">' + esc(c) + '<span style="display:block;height:6px;border-radius:3px;background:var(--ink);opacity:.5;width:' + Math.round(v/hi*100) + '%;margin-top:4px"></span></span><span class="rt">' + eur(v) + '</span></div>').join("") +
+      '<details style="margin-top:8px"><summary class="small">Top places</summary>' + (s.top || []).map(t => '<div class="row sub"><span class="t">' + esc(t.t) + '<span>' + t.n + '×</span></span><span class="rt">' + eur(t.v) + '</span></div>').join("") + '</details>' +
+      (invV ? '<div class="lab" style="margin-top:14px"><span>Where the rest goes</span><span>' + esc(inv.m) + ' invoice ' + eur(invV) + '</span></div>' +
+        '<div class="row sub"><span class="t">Tax set aside (' + Math.round(TAX*100) + '%)</span><span class="rt">' + eur(invV*TAX) + '</span></div>' +
+        '<div class="row sub"><span class="t">Spent</span><span class="rt">' + eur(s.spend) + '</span></div>' +
+        '<div class="row sub"><span class="t">Invest, recurring on the 6th</span><span class="rt">' + eur(INV) + '</span></div>' +
+        '<div class="row"><span class="t"><b>Left to split</b></span><span class="rt"><b>' + eur(left) + '</b></span></div>' +
+        [["life","⅓ life (wardrobe, trips, watch)"],["mkt","⅓ extra into the market"],["me","⅓ Bet on me 2027 vault"]].map(([k,t]) => { const id = "split-" + k + "-" + s.id, on = !!get("wins", id);
+          return '<div class="row sub"><span class="t">' + t + '</span><span class="rt">' + eur(third) + ' <button class="btn' + (on ? " solid" : "") + '" data-split="' + k + '" data-sm="' + s.id + '" style="min-height:32px;padding:4px 12px;margin-left:6px">' + (on ? "moved ✓" : "moved it") + '</button></span></div>'; }).join("") : "");
+  } else body += '<div class="small" style="margin-bottom:10px">Upload a Revolut statement and this shows where the month went, then how to split what\'s left.</div>';
+  body += '<label class="btn solid" style="display:inline-flex;align-items:center;margin-top:12px" for="st-file">Upload Revolut statement</label><input id="st-file" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>' +
+    '<div class="small" style="margin-top:8px">Revolut › Statement › Excel or CSV › Share › Life OS. Only monthly totals are saved.</div>' + (stMsg ? '<div class="small" style="margin-top:6px"><b>' + esc(stMsg) + '</b></div>' : "");
+  el.innerHTML = body;
+}
+document.addEventListener("change", e => { if (e.target && e.target.id === "st-file" && e.target.files[0]) stUpload(e.target.files[0]); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-split]"); if (!b) return; const id = "split-" + b.dataset.split + "-" + b.dataset.sm;
+  xpTick(id, !get("wins", id), {key:"money", label:"Moved this month's third · " + b.dataset.split, xp:5}, b); renderStmt(); });
