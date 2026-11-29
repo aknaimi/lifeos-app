@@ -650,6 +650,27 @@ function renderInspire(){ const L = ((get("meta","inspire") || {}).list) || [], 
 document.addEventListener("submit", e => { if (e.target.id !== "insp-form") return; e.preventDefault(); const n = $("insp-n").value.trim(); if (!n) return;
   const L = (((get("meta","inspire") || {}).list) || []).slice(); L.push({n, why:$("insp-why").value.trim(), img:"", at:todayIso()}); set("meta","inspire",{list:L}); });
 
+/* ---------- Cookie jar (29 Nov 2026, his ask from Goggins' Can't Hurt Me: open it, see every win) ---------- */
+const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Heart"};
+function cjList(){ return ((get("meta","cookies") || {}).list) || []; }
+function renderJar(){ const n = cjList().length; if ($("cj-count")) $("cj-count").textContent = n + (n === 1 ? " cookie" : " cookies") + " inside · tap to open"; }
+let cjOrder = [], cjI = 0;
+function cjShow(){ const L = cjList(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
+  if (cjI >= cjOrder.length){ cjOrder = L.map((_,i) => i).sort(() => Math.random() - .5); cjI = 0; }
+  const x = L[cjOrder[cjI++]] || L[0], c = $("cj-card");
+  c.innerHTML = '<span class="cjtag">🍪 ' + esc(CJ_TAG[x.a] || "Win") + (x.d ? " · " + esc(x.d) : "") + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
+  c.classList.remove("in"); void c.offsetWidth; c.classList.add("in"); }
+function cjBurst(){ const b = $("cj-burst"); b.innerHTML = Array.from({length:9}, (_,i) => '<i style="--dx:' + Math.round((Math.random()-.5)*260) + 'px;--dy:' + Math.round(-90 - Math.random()*170) + 'px;--r:' + Math.round(Math.random()*540) + 'deg;animation-delay:' + (i*40) + 'ms">🍪</i>').join(""); }
+function cjRenderAll(){ const L = cjList(), groups = Object.keys(CJ_TAG).map(k => [k, L.filter(x => x.a === k)]).filter(([,g]) => g.length);
+  $("cj-list").innerHTML = '<div class="lab"><span>Every cookie</span><span>' + L.length + '</span></div>' + groups.map(([k,g]) => '<div class="cjg"><b>' + CJ_TAG[k] + '</b>' + g.map(x => '<div class="row"><span class="t">' + esc(x.t) + (x.n ? '<span>' + esc(x.n) + '</span>' : "") + '</span><span class="small">' + esc(x.d || "") + '</span></div>').join("") + '</div>').join("") +
+    '<form class="g" id="cj-form" autocomplete="off" style="margin-top:12px"><input class="field" id="cj-t" placeholder="A win worth keeping" aria-label="New cookie"><select class="field" id="cj-a" aria-label="Area" style="max-width:110px">' + Object.entries(CJ_TAG).map(([k,v]) => '<option value="' + k + '">' + v + '</option>').join("") + '</select><button class="btn solid" type="submit">Add · +5</button></form>'; }
+$("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
+$("cj-next").addEventListener("click", () => { cjBurst(); cjShow(); });
+$("cj-all").addEventListener("click", () => { cjRenderAll(); $("cj-stage").hidden = true; $("cj-list").hidden = false; });
+$("cj-x").addEventListener("click", () => { $("cjov").hidden = true; });
+document.addEventListener("submit", e => { if (e.target.id !== "cj-form") return; e.preventDefault(); const t = $("cj-t").value.trim(); if (!t) return;
+  const L = cjList().slice(); L.unshift({t, a:$("cj-a").value, d:fmt(todayIso()), at:nowIso()}); set("meta","cookies",{list:L}); xpTick("cj-" + slug(t), true, {key:"cookie", label:"Cookie: " + t.slice(0,30), xp:5}, e.target.querySelector("button")); cjRenderAll(); renderJar(); });
+
 /* ---------- Monthly Wrapped (29 Nov 2026, his ask: Spotify Wrapped for the month, ready on the 1st) ---------- */
 function wrapNow(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); const id = localIso(d).slice(0,7), w = get("wrapped", id); return w && (w.slides || []).length ? Object.assign({id}, w) : null; }
 function renderWrapBanner(){ const w = wrapNow(), el = $("home-wrapped"); if (!el) return; const day = new Date().getDate();
@@ -681,6 +702,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-wqsa
 let openTheme = null, linkNote = null, openObs = null, thinkObsOpen = false;
 document.addEventListener("toggle", e => { if (e.target.closest && e.target.closest("#think-obs")) thinkObsOpen = e.target.open; }, true);
 function renderThink(){
+  renderJar();
   const meta = get("meta","think") || {}, threads = all("threads"), thoughts = all("thoughts");
   const liveT = threads.filter(t => t.state !== "landed" && t.state !== "letgo").sort((a,b) => (a.order||0) - (b.order||0));
   const count = t => thoughts.filter(x => x.thread === t.id).length + (Number(t.base)||0);
