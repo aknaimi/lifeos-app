@@ -984,25 +984,28 @@ function renderStmt(){
   const el = $("mo-stmt"); if (!el) return;
   const m = get("meta","money") || {}, sts = all("statements").sort((a,b) => a.id < b.id ? 1 : -1), s = sts[0];
   const MI = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  let body = '<div class="lab"><span>This month\'s money</span><span>upload on the 6th</span></div>';
+  let body = '<div class="lab"><span>This month\'s money</span><span>upload at Friday /life</span></div>';
+  { const PL = Object.assign({aside:0.30}, m.plan || {}), inv = (m.months || []).slice(-1)[0];
+    if (inv){ const id = "sg-" + slug(inv.m + "-" + (inv.y || "")), on = !!get("wins", id);
+      body += '<div class="row" style="margin-bottom:12px"><span class="t"><b>Move ' + eur(inv.v*(1-PL.aside)) + ' from SG to Revolut</b><span>' + esc(inv.m) + ' invoice ' + eur(inv.v) + ' · ' + Math.round(PL.aside*100) + '% (' + eur(inv.v*PL.aside) + ') stays for tax</span></span><span class="rt"><button class="btn' + (on ? " solid" : "") + '" data-sgmove="' + id + '" style="min-height:32px;padding:4px 12px">' + (on ? "done ✓" : "done") + '</button></span></div>'; } }
   if (s){
-    const name = MI[Number(s.id.slice(5,7)) - 1] + " " + s.id.slice(0,4), inv = (m.months || []).slice(-1)[0], invV = inv ? inv.v : 0, net = invV*(1-TAX), INV = 500;
-    const left = Math.max(0, net - s.spend - INV), third = left/3, cats = Object.entries(s.cats || {}).sort((a,b) => b[1]-a[1]), hi = Math.max(1, ...cats.map(c => c[1]));
+    const PL = Object.assign({aside:0.30, invest:500}, m.plan || {}), name = MI[Number(s.id.slice(5,7)) - 1] + " " + s.id.slice(0,4), inv = (m.months || []).slice(-1)[0], invV = inv ? inv.v : 0, net = invV*(1-PL.aside), INV = PL.invest;
+    const left = Math.max(0, net - s.spend - INV), third = left/2, cats = Object.entries(s.cats || {}).sort((a,b) => b[1]-a[1]), hi = Math.max(1, ...cats.map(c => c[1]));
     body += '<h2 style="margin:0 0 4px">' + esc(name) + ': ' + eur(s.spend) + ' spent</h2><div class="small" style="margin-bottom:10px">' + s.n + ' payments · vault moves, exchanges and investing left out</div>' +
       cats.map(([c,v]) => '<div class="row sub"><span class="t">' + esc(c) + '<span style="display:block;height:6px;border-radius:3px;background:var(--ink);opacity:.5;width:' + Math.round(v/hi*100) + '%;margin-top:4px"></span></span><span class="rt">' + eur(v) + '</span></div>').join("") +
       '<details style="margin-top:8px"><summary class="small">Top places</summary>' + (s.top || []).map(t => '<div class="row sub"><span class="t">' + esc(t.t) + '<span>' + t.n + '×</span></span><span class="rt">' + eur(t.v) + '</span></div>').join("") + '</details>' +
       (invV ? '<div class="lab" style="margin-top:14px"><span>Where the rest goes</span><span>' + esc(inv.m) + ' invoice ' + eur(invV) + '</span></div>' +
-        '<div class="row sub"><span class="t">Tax set aside (' + Math.round(TAX*100) + '%)</span><span class="rt">' + eur(invV*TAX) + '</span></div>' +
+        '<div class="row sub"><span class="t">Stays in SG for tax (' + Math.round(PL.aside*100) + '%)</span><span class="rt">' + eur(invV*PL.aside) + '</span></div>' +
         '<div class="row sub"><span class="t">Spent</span><span class="rt">' + eur(s.spend) + '</span></div>' +
-        '<div class="row sub"><span class="t">Invest, recurring on the 6th</span><span class="rt">' + eur(INV) + '</span></div>' +
+        (INV ? '<div class="row sub"><span class="t">Invest, recurring buy</span><span class="rt">' + eur(INV) + '</span></div>' : '') +
         '<div class="row"><span class="t"><b>Left to split</b></span><span class="rt"><b>' + eur(left) + '</b></span></div>' +
-        [["life","⅓ life (wardrobe, trips, watch)"],["mkt","⅓ extra into the market"],["me","⅓ Bet on me 2027 vault"]].map(([k,t]) => { const id = "split-" + k + "-" + s.id, on = !!get("wins", id);
+        [["cash","½ keep as cash (your buffer)"],["me","½ Bet on me 2027 pocket"]].map(([k,t]) => { const id = "split-" + k + "-" + s.id, on = !!get("wins", id);
           return '<div class="row sub"><span class="t">' + t + '</span><span class="rt">' + eur(third) + ' <button class="btn' + (on ? " solid" : "") + '" data-split="' + k + '" data-sm="' + s.id + '" style="min-height:32px;padding:4px 12px;margin-left:6px">' + (on ? "moved ✓" : "moved it") + '</button></span></div>'; }).join("") : "");
   } else body += '<div class="small" style="margin-bottom:10px">Upload a Revolut statement and this shows where the month went, then how to split what\'s left.</div>';
   body += '<label class="btn solid" style="display:inline-flex;align-items:center;margin-top:12px" for="st-file">Upload Revolut statement</label><input id="st-file" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>' +
-    '<div class="small" style="margin-top:8px">Revolut › Statement › Excel or CSV › Share › Life OS. Only monthly totals are saved.</div>' + (stMsg ? '<div class="small" style="margin-top:6px"><b>' + esc(stMsg) + '</b></div>' : "");
+    '<div class="small" style="margin-top:8px">Revolut › Statement › Excel or CSV › Save to Files, then upload here. Only monthly totals are saved.</div>' + (stMsg ? '<div class="small" style="margin-top:6px"><b>' + esc(stMsg) + '</b></div>' : "");
   el.innerHTML = body;
 }
 document.addEventListener("change", e => { if (e.target && e.target.id === "st-file" && e.target.files[0]) stUpload(e.target.files[0]); });
-document.addEventListener("click", e => { const b = e.target.closest("[data-split]"); if (!b) return; const id = "split-" + b.dataset.split + "-" + b.dataset.sm;
-  xpTick(id, !get("wins", id), {key:"money", label:"Moved this month's third · " + b.dataset.split, xp:5}, b); renderStmt(); });
+document.addEventListener("click", e => { const g = e.target.closest("[data-sgmove]"); if (g){ xpTick(g.dataset.sgmove, !get("wins", g.dataset.sgmove), {key:"money", label:"Moved pay from SG to Revolut", xp:5}, g); renderStmt(); return; } const b = e.target.closest("[data-split]"); if (!b) return; const id = "split-" + b.dataset.split + "-" + b.dataset.sm;
+  xpTick(id, !get("wins", id), {key:"money", label:"Moved this month's half · " + b.dataset.split, xp:5}, b); renderStmt(); });
