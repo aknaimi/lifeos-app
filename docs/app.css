@@ -504,3 +504,60 @@ form.g .full{grid-column:1/-1}
 .ic-titan .ictr span{background:rgba(255,255,255,.12)}
 
 .pastlist .pl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* 30 Nov 2026 lean pass: headings you can read, toggles that say what they do */
+.lab>span:first-child{font-size:15.5px;color:var(--fg);font-weight:500;letter-spacing:.005em}
+summary.tg{display:flex!important;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:15.5px;color:var(--fg)}
+summary.tg.small{font-size:14px}
+summary.tg::after{content:"Show";flex:none;font-size:12.5px;font-weight:500;color:var(--fg);padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft)}
+details[open]>summary.tg::after{content:"Hide";color:var(--muted)}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.rrow .chip.sm{min-height:32px;padding:4px 12px}
+.bigsum>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bigsum .bt{font-size:30px;line-height:1.05;color:var(--fg)}
+.wqdepth{display:flex;align-items:center;gap:5px;margin:10px 0 12px}
+.wqdepth i{width:22px;height:4px;border-radius:2px;background:var(--line)}
+.wqdepth i.on{background:var(--glow);box-shadow:0 0 8px rgba(109,255,176,.5)}
+.wqdepth i.now{background:rgba(109,255,176,.3);animation:wqpulse 1.6s ease-in-out infinite}
+.wqdepth .small{margin-left:6px}
+@keyframes wqpulse{50%{opacity:.35}}
+.wqthread{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px;padding-left:4px;border-left:1px solid var(--line)}
+.wqt{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.wqt .d{font-family:var(--serif);font-size:18px;color:var(--glow);line-height:1.3;padding-left:6px}
+.wqt p{margin:0 0 2px}
+.wqask{font-family:var(--serif);font-size:21px;line-height:1.2;margin:6px 0 8px;color:var(--ink)}
+.wqkeep{border:1px solid rgba(109,255,176,.35);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:rgba(109,255,176,.06)}
+.wqkeep p{margin:4px 0 0;font-family:var(--serif);font-size:20px;line-height:1.2}
+@media (prefers-reduced-motion:reduce){.wqdepth i.now{animation:none}}
+/* Think, 30 Nov 2026: a capture you can trust, a web that lives */
+.capture .bigcap{font-family:var(--serif);font-size:21px;line-height:1.3}
+.rcpt{padding:10px 0 2px;border-top:1px solid var(--line);margin-top:10px}
+.rcpt p{margin:4px 0 2px}
+.rcpt .st{font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px}
+.rcpt .st.ok{color:var(--glow);background:rgba(109,255,176,.1)}
+.rcpt .st.wait{color:var(--warn);background:rgba(255,179,107,.12)}
+.rcpt.new{animation:rcptin .7s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes rcptin{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+#think-glance{margin-bottom:6px}
+.web .node{transform-box:fill-box;transform-origin:center;animation:drift 6s ease-in-out infinite;animation-delay:var(--d,0s)}
+.web .node:active circle{fill:rgba(109,255,176,.5)}
+.web .node.fed circle{animation:fed 1.2s ease-out}
+.web .node.hot circle{animation:hotglow 2.6s ease-in-out infinite}
+.web .mehalo{fill:none;stroke:rgba(109,255,176,.35);stroke-width:1;transform-box:fill-box;transform-origin:center;animation:halo 3.2s ease-out infinite}
+.web .me{transform-box:fill-box;transform-origin:center;animation:breathe 4s ease-in-out infinite}
+.web .link{stroke-dasharray:4 5;animation:flow 3s linear infinite}
+@keyframes drift{0%,100%{transform:translate(0,0)}33%{transform:translate(1.8px,-2.4px)}66%{transform:translate(-1.6px,1.8px)}}
+@keyframes breathe{50%{transform:scale(1.07)}}
+@keyframes halo{from{transform:scale(.7);opacity:.9}to{transform:scale(1.5);opacity:0}}
+@keyframes flow{to{stroke-dashoffset:-18}}
+@keyframes fed{0%{fill:var(--glow);filter:drop-shadow(0 0 10px var(--glow))}100%{filter:none}}
+@keyframes hotglow{50%{filter:drop-shadow(0 0 6px rgba(255,179,107,.8))}}
+@media (prefers-reduced-motion:reduce){.web .node,.web .me,.web .mehalo,.web .link,.web .node.hot circle{animation:none}}
+.fuelrow.mini{margin-top:14px;padding:0;background:none;border:0}
+.fuelrow.mini .chip.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.rcpt .st{display:inline-block;width:auto}
+#think-toast:empty{display:none}
+#body-fuel.chips{display:flex!important;flex-wrap:wrap;gap:6px}
+#body-fuel .chip{min-height:34px;padding:6px 12px;font-size:13px;width:auto;flex:none}
+summary.tg>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+summary.tg>span:first-child{flex:1 1 auto}

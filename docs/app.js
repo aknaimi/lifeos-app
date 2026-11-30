@@ -46,7 +46,7 @@ async function flush(){
       queue.shift(); persist();
     }catch(e){ setSync("Offline · " + queue.length + " waiting"); return; }
   }
-  setSync("");
+  setSync(""); if (route === "think") render();
 }
 function write(op, col, id, data){ localWrite(op, col, id, data); queue.push({op, col, id, data}); persist(); flush(); }
 const set = (col, id, data) => write("set", col, id, data);
@@ -122,7 +122,8 @@ function capture(text, toastEl){
   text = String(text || "").trim(); if (!text) return false;
   const tid = add("thoughts", {t:text, at:nowIso(), date:todayIso(), thread:"", src:"app"});
   if (all("wins").filter(w => w.key === "note" && w.date === todayIso()).length < 5) xpTick("note-" + tid, true, {key:"note", label:"Note captured", xp:2}, null);
-  toastEl.textContent = "Saved. It shows under New notes; pick a theme, or Saturday's /life files it and reads it with the rest." + (new Date().getHours() >= 21 ? " Past 21:00. Phone off, alarm clock on?" : "");
+  justSaved = tid; setTimeout(() => { justSaved = null; }, 4000);
+  toastEl.textContent = (new Date().getHours() >= 21 ? "Kept. Past 21:00: phone off, alarm clock on?" : "");
   return true;
 }
 
@@ -193,7 +194,7 @@ function renderHome(){
     (nwNext ? '<button class="nwnext" data-nwdo="' + nwNext[0] + '"><span class="c"></span><span>' + esc(nwNext[1]) + '</span></button>' : '<div class="small" style="margin:6px 0">Both done this month ✓</div>') +
     '<form class="nwidea" id="nw-form" autocomplete="off"><input class="field" id="nw-idea" placeholder="Video idea, one line" aria-label="Video idea"><button class="btn sm" type="submit">Add</button></form>';
   // Question of the week on Home
-  const wq = weekQ(); $("home-wq").hidden = !wq || !!wq.ans; if (wq && !wq.ans) $("home-wq").innerHTML = '<div class="lab"><span>This week\'s question</span></div>' + qBlock(wq);
+  const wq = weekQ(); $("home-wq").hidden = !wq; if (wq) $("home-wq").innerHTML = '<div class="lab"><span>This week\'s question</span><a href="#think">All takes ›</a></div>' + qBlock(wq, true);
   // Out there: the event he's going to, else the best pick
   const ev = evLive(), ego = ev.find(x => x.going) || ev.find(x => x.best) || ev[0];
   $("home-events").hidden = !ego; if (ego) $("home-events").innerHTML = '<span class="small">' + (ego.going ? "🎯 You're going" : "🎯 Out there this week") + '</span><b>' + esc(ego.t) + '</b><span class="small">' + esc(evDay(ego.start)) + (ev.length > 1 ? " · " + ev.length + " picks ›" : " ›") + '</span>';
@@ -229,8 +230,9 @@ function renderHome(){
   }
   $("home-tiles").innerHTML =
     '<a class="tile3" href="#body"><div class="hd"><span>Health</span><span>›</span></div><div><div class="n">' + gymN + ' / ' + (b.minPerWeek || 2) + '</div><div class="small">sessions this week</div></div></a>' +
-    (() => { const ms = m.months || [], lm = ms[ms.length-1], left = lm && m.burn ? lm.v*(1-TAX) - m.burn.eur : null;
-      return '<a class="tile3" href="#money"><div class="hd"><span>Money</span><span>›</span></div><div><div class="n">' + (left == null ? "…" : (left >= 0 ? "+" : "−") + eur(Math.abs(left))) + '</div><div class="small">' + (lm ? esc(lm.m) + " left after tax + spend" : "left this month") + (m.saved ? " · " + esc(m.saved) + " saved" : "") + '</div></div></a>'; })() +
+    /* 30 Nov 2026, his note: the "+3k left after tax + spend" was not really true (ballpark burn against one invoice). Show the cash you actually hold. */
+    (() => { const cash = (m.pots || [])[0];
+      return '<a class="tile3" href="#money"><div class="hd"><span>Money</span><span>›</span></div><div><div class="n">' + esc(cash ? String(cash.v).replace(/^~/, "") : "…") + '</div><div class="small">' + (cash ? "cash now" : "open Money") + (m.saved ? " · " + esc(m.saved) + " untouched" : "") + '</div></div></a>'; })() +
     (nb && nb.days <= 14 ? '<a class="tile3" href="#people"><div class="hd"><span>People</span><span>›</span></div><div><div class="n">' + esc(inShort(nb.days)) + '</div><div class="small">' + esc(nb.name.split(" ")[0]) + "'s birthday" + '</div></div></a>'
       : '<button class="tile3" id="home-gift"><div class="hd"><span>Gifts</span><span>+</span></div><div><div class="n">' + openGifts().length + '</div><div class="small">ideas saved · tap to add one</div></div></button>') + fourth;
 
@@ -430,7 +432,7 @@ function spark(pts, opts){
   return '<svg viewBox="-6 0 312 ' + H + '" width="100%" height="' + H + '" role="img" aria-label="' + esc(opts.label) + '"><polyline fill="none" stroke="var(--glow)" stroke-width="2.5" stroke-linejoin="round" points="' + xs.map((x,i) => x.toFixed(1)+","+ys[i].toFixed(1)).join(" ") + '"/><circle cx="' + xs[xs.length-1] + '" cy="' + ys[ys.length-1] + '" r="4" fill="var(--glow)"/></svg><div class="bl"><span>' + esc(fmt(pts[0].d)) + '</span><span style="text-align:right">' + esc(fmt(pts[pts.length-1].d)) + '</span></div>';
 }
 /* ---------- 10K (27 Nov 2026): race Sun 10 Jan 2027, plan in meta/run, paces from his latest 5K ---------- */
-const secOf = t => { const m = String(t || "").trim().match(/^(\d{1,3}):(\d{2})$/); return m ? Number(m[1])*60 + Number(m[2]) : null; };
+const secOf = t => secOfT(t);
 const clock = s => Math.floor(s/60) + ":" + String(Math.round(s%60)).padStart(2,"0");
 function runPaces(r){ const t5 = secOf(r.tt5k) || secOf(r.best5k) || 1500, p5 = t5/5, goal = (secOf((r.goal||{}).proud) || 3000)/10;
   return {easy:clock(p5*1.25) + " to " + clock(p5*1.33), tempo:clock(p5*1.07), fast:clock(p5*0.93), goal:clock(goal), pred:clock(t5*Math.pow(2,1.06))}; }
@@ -443,21 +445,29 @@ function renderRun(){ const r = get("meta","run"); if (!r || !r.plan){ $("body-r
     (today < w.mon ? '<div class="small" style="margin-bottom:6px">Starts Mon ' + fmt(w.mon) + '.</div>' : "") +
     w.runs.map(x => { const d = runs.find(y => y.run === x.id);
       return '<div class="step' + (d ? " done" : "") + '"><button class="tick' + (d ? " on" : "") + '" data-run="' + esc(x.id) + '" aria-label="' + (d ? "Undo: " : "Done: ") + esc(x.t) + '">' + (d ? "✓" : "") + '</button><span class="t"><b style="font-weight:500">' + esc(x.t) + '</b><span>' + esc(fill(x.d)) + '</span>' +
-        (x.tt || x.race ? '<span class="cap" style="margin-top:6px"><input class="field" data-rtime="' + (x.race ? "race" : "tt5k") + '" placeholder="mm:ss" inputmode="numeric" value="' + esc(x.race ? (r.raceTime || "") : (r.tt5k || "")) + '" aria-label="Time"><button class="btn solid" data-rsave="' + (x.race ? "race" : "tt5k") + '">Save</button></span>' : "") + '</span><span></span></div>'; }).join("") +
+        (x.tt || x.race ? '<span class="cap" style="margin-top:6px"><input class="field" data-rtime="' + (x.race ? "race" : "tt5k") + '" placeholder="24:40" inputmode="text" autocomplete="off" value="' + esc(x.race ? (r.raceTime || "") : (r.tt5k || "")) + '" aria-label="Time"><button class="btn solid" data-rsave="' + (x.race ? "race" : "tt5k") + '">Save</button></span>' : "") + '</span><span></span></div>'; }).join("") +
     runLogHtml(r, w, runs) +
     '<details style="margin-top:8px"><summary class="small">Whole plan ▾</summary>' + r.plan.map((wk,i) => '<div class="small" style="margin-top:6px"><b style="color:var(--fg);font-weight:500">Week ' + (i+1) + ' · ' + fmt(wk.mon) + '</b><br>' + wk.runs.map(x => (runs.some(y => y.run === x.id) ? "✓ " : "") + esc(x.t)).join(" · ") + '</div>').join("") +
     '<div class="small" style="margin-top:8px">' + esc(r.rule || "") + '</div></details>';
 }
 /* Log your own run (29 Nov 2026, his Google Task: "let me log own runs, and feedback even better"). One form: km + time, counts as a plan run or an extra, so no run is ever logged twice. */
-const secOfT = t => { const m = String(t || "").trim().match(/^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})$/); return m ? Number(m[1]||0)*3600 + Number(m[2])*60 + Number(m[3]) : null; };
+/* Any way he types a time (30 Nov 2026: the iPhone number pad has no colon, so "1:06:00" could not be typed): 1h06, 1h06m30, 1:06:00, 58:29, 58.29, 58,29, 66 (minutes), 5829 (mmss), 10600 (hmmss). */
+const secOfT = t => { let v = String(t || "").trim().toLowerCase().replace(/\s+/g, "").replace(/min$|m$/, ""); if (!v) return null; let m;
+  if ((m = v.match(/^(\d{1,2})h(\d{1,2})?(?:m(\d{1,2})?)?$/))) return Number(m[1])*3600 + Number(m[2]||0)*60 + Number(m[3]||0);
+  if ((m = v.match(/^(?:(\d{1,2})[:.,])?(\d{1,3})[:.,](\d{2})$/))) return Number(m[1]||0)*3600 + Number(m[2])*60 + Number(m[3]);
+  if ((m = v.match(/^\d+$/))){ const n = Number(v); if (v.length <= 3) return n*60; if (v.length === 4) return Math.floor(n/100)*60 + n%100; if (v.length === 5) return Math.floor(n/10000)*3600 + Math.floor(n/100)%100*60 + n%100; }
+  return null; };
+const clockT = sec => sec >= 3600 ? Math.floor(sec/3600) + ":" + String(Math.floor(sec%3600/60)).padStart(2,"0") + ":" + String(Math.round(sec%60)).padStart(2,"0") : Math.floor(sec/60) + ":" + String(Math.round(sec%60)).padStart(2,"0");
+let runFix = null, runLogOpen = false; // id of a logged run being corrected (30 Nov 2026: his 11 km said 58:29, it was 1h06)
 function runLogHtml(r, w, runs){
   const open = w.runs.filter(x => !x.race && !runs.some(y => y.run === x.id)), recent = all("wins").filter(x => x.key === "run" && x.km).sort((a,b) => (b.at||"").localeCompare(a.at||"")).slice(0,3);
-  return '<div class="runlog"><div class="lab" style="margin-top:12px"><span>Log a run</span><span>+20</span></div>' +
-    '<div class="cap"><input class="field" id="rl-km" placeholder="km" inputmode="decimal" aria-label="Distance in km" style="max-width:70px"><input class="field" id="rl-t" placeholder="mm:ss" inputmode="numeric" aria-label="Time" style="max-width:90px">' +
+  return '<details class="runlog"' + (runFix || runLogOpen ? " open" : "") + ' style="margin-top:10px"><summary class="lab" style="margin:0"><span>Log a run · your own or a plan one</span></summary><div style="margin-top:8px">' +
+    '<div class="cap"><input class="field" id="rl-km" placeholder="km" inputmode="decimal" aria-label="Distance in km" style="max-width:70px"><input class="field" id="rl-t" placeholder="58:29 or 1h06" inputmode="text" autocomplete="off" aria-label="Time" style="max-width:90px">' +
     '<select class="field" id="rl-as" aria-label="Counts as">' + open.map(x => '<option value="' + esc(x.id) + '">' + esc(x.t.replace(/, or a run club$/, "")) + '</option>').join("") + '<option value="">Extra run</option></select></div>' +
-    '<button class="btn solid" data-rlog="1" style="width:100%;margin-top:8px">Log it</button>' +
+    '<input class="field" id="rl-n" placeholder="What was it? Run club, trail… (optional)" aria-label="Run name" style="margin-top:8px;width:100%">' +
+    '<button class="btn solid" data-rlog="1" style="width:100%;margin-top:8px">' + (runFix ? "Save the fix" : "Log it") + '</button>' +
     '<div class="small" id="rl-fb" style="margin-top:8px">' + (recent[0] && recent[0].date === todayIso() && recent[0].fb ? esc(recent[0].fb) : "") + '</div>' +
-    (recent.length ? '<div class="small" style="margin-top:6px">' + recent.map(x => esc(fmt(x.date)) + ' · ' + esc(x.km) + ' km · ' + esc(x.time) + ' · ' + esc(x.pace) + '/km').join("<br>") + '</div>' : "") + '</div>';
+    (recent.length ? '<div class="small" style="margin-top:6px">' + recent.map(x => '<div class="rrow"><span>' + esc(fmt(x.date)) + ' · ' + (x.name ? esc(x.name) + ' · ' : '') + esc(x.km) + ' km · ' + esc(x.time) + ' · ' + esc(x.pace) + '/km</span><button class="chip sm" data-rfix="' + esc(x.id) + '">Fix</button></div>').join("") + '</div>' : "") + '</div></details>';
 }
 function runFeedback(r, plan, km, sec){
   const t5 = secOf(r.tt5k) || secOf(r.best5k) || 1500, p5 = t5/5, e1 = p5*1.25, e2 = p5*1.33, g = (secOf((r.goal||{}).proud) || 3000)/10, p = sec/km, out = [];
@@ -474,13 +484,18 @@ function runFeedback(r, plan, km, sec){
 }
 document.addEventListener("click", e => {
   const lg = e.target.closest("[data-rlog]");
-  if (lg){ const r = get("meta","run"), km = Number(String($("rl-km").value).replace(",", ".")), sec = secOfT($("rl-t").value), as = $("rl-as").value;
-    if (!(km > 0) || !sec){ toast($("body-toast"), "Type the km and the time, like 8.2 and 44:30."); return; }
-    const plan = as ? r.plan.flatMap(w => w.runs).find(y => y.id === as) : null, pace = clock(sec/km), time = $("rl-t").value.trim();
+  if (lg){ runLogOpen = true; const r = get("meta","run"), km = Number(String($("rl-km").value).replace(",", ".")), sec = secOfT($("rl-t").value), as = $("rl-as").value;
+    if (!(km > 0) || !sec){ toast($("body-toast"), "Type the km and the time, like 11 and 1h06, or 8.2 and 44:30."); return; }
+    const plan = as ? r.plan.flatMap(w => w.runs).find(y => y.id === as) : null, pace = clock(sec/km), time = clockT(sec);
     const fb = runFeedback(r, plan, km, sec);
     if (plan && plan.tt && Math.abs(km - 5) < 0.6) update("meta","run", {tt5k: clock(sec * 5/km), ttDate: todayIso()});
-    const wid = add("wins", {key:"run", label:"Run · " + (plan ? plan.t.replace(/, or a run club$/, "") + " · " : "") + km + " km · " + time, run: as || undefined, km, time, pace, fb, xp:20, date:todayIso(), at:nowIso(), synced:false});
+    const name = ($("rl-n").value || "").trim(), label = "Run · " + (name ? name + " · " : plan ? plan.t.replace(/, or a run club$/, "") + " · " : "") + km + " km · " + time;
+    if (runFix && get("wins", runFix)){ update("wins", runFix, {label, run: as || null, km, time, pace, fb, name: name || null}); runFix = null; toast($("body-toast"), "Run fixed: " + km + " km in " + time + "."); setTimeout(() => { const f = $("rl-fb"); if (f) f.textContent = fb; }, 60); return; }
+    const wid = add("wins", {key:"run", label, name: name || undefined, run: as || undefined, km, time, pace, fb, xp:20, date:todayIso(), at:nowIso(), synced:false});
     pop(20, lg); toast($("body-toast"), "Run logged. +20 XP", () => del("wins", wid)); setTimeout(() => { const f = $("rl-fb"); if (f) f.textContent = fb; }, 60); return; }
+  const fx = e.target.closest("[data-rfix]");
+  if (fx){ const x = get("wins", fx.dataset.rfix); if (!x) return; runFix = fx.dataset.rfix; render(); const sel = $("rl-as"); if (x.run && sel && ![...sel.options].some(o => o.value === x.run)){ const r0 = get("meta","run"), p0 = r0.plan.flatMap(w => w.runs).find(y => y.id === x.run); if (p0) sel.insertAdjacentHTML("afterbegin", '<option value="' + esc(x.run) + '">' + esc(p0.t.replace(/, or a run club$/, "")) + '</option>'); }
+    $("rl-km").value = x.km || ""; $("rl-t").value = x.time || ""; $("rl-n").value = x.name || ""; if (sel) sel.value = x.run || ""; $("rl-t").focus(); toast($("body-toast"), "Change what's wrong, then Save the fix."); return; }
   const t = e.target.closest("[data-run]");
   if (t){ const r = get("meta","run"), x = r.plan.flatMap(w => w.runs).find(y => y.id === t.dataset.run), d = all("wins").find(y => y.key === "run" && y.run === x.id);
     if (d){ del("wins", d.id); return; } add("wins", {key:"run", label:"Run · " + x.t, run:x.id, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, t); return; }
@@ -500,6 +515,7 @@ function renderBody(){
   const plan = b.plan || [], lastG = gyms.filter(g => g.session).sort((a,c) => String(c.at).localeCompare(String(a.at)))[0];
   let ni = plan.findIndex(p => p.id === (lastG ? lastG.session : b.lastSession)); ni = plan.length ? (ni + 1) % plan.length : -1;
   const sel = plan.find(p => p.id === pick) || plan[ni];
+  $("body-gymLab").textContent = plan[ni] ? "Gym · next up " + plan[ni].id + (plan[ni].short ? " · " + plan[ni].short : "") : "Gym";
   $("body-picks").innerHTML = plan.map((p,i) => '<button class="pick' + (sel && p.id === sel.id ? " on" : "") + '" data-pick="' + esc(p.id) + '"><b>' + esc(p.id) + '</b><span>' + esc(i === ni ? "Next up" : (p.short || "")) + '</span></button>').join("");
   if (!document.activeElement || !document.activeElement.classList.contains("num"))
     $("body-ex").innerHTML = sel ? (sel.exercises || []).map(e => { const l = lastFor(e.n), d = draft[e.n] || {}, beat = l && d.kg != null && d.reps != null && d.kg !== "" && d.reps !== "" && (d.kg > l.kg || (d.kg >= l.kg && d.reps > l.reps));
@@ -696,16 +712,29 @@ function weekQ(){ const qs = (get("meta","think") || {}).malQ || []; if (!qs.len
   const thisWk = all("answers").find(a => a.week === mon); if (thisWk) return {q:thisWk.q, ans:thisWk};
   const open = qs.filter(x => !get("answers", qslug(x.q))); if (!open.length) return null;
   const wk = Math.floor(new Date(mon + "T12:00:00").getTime() / (7*86400000)); return {q:open[wk % open.length].q, from:open[wk % open.length].when}; }
-function qBlock(wq){ return '<div class="wq"><div class="serif wqq">' + esc(wq.q) + '</div>' + (wq.ans ? '<div class="small">Your answer · ' + esc(fmt(wq.ans.at)) + '</div><p class="wqa">' + esc(wq.ans.a) + '</p><div class="small">A new question comes on Monday.</div>'
-  : '<textarea class="field" data-wqa rows="3" placeholder="A few honest lines, any day this week"></textarea><button class="btn solid" data-wqsave="' + esc(wq.q) + '" style="width:100%;margin-top:8px">Save answer · +10</button>' + (wq.from ? '<div class="small" style="margin-top:6px">From Malmasson, ' + esc(wq.from) + '</div>' : "")) + '</div>'; }
+/* Open all week (30 Nov 2026, his ask: "have it open for the whole week, answer it as many times as I want, so I go deeper"). Every take is kept; each new one is asked from one layer down. On Friday /life boils the takes into one line (ans.keep) that goes into the next Malmasson session. */
+const DEEPER = ["A few honest lines. First thought is fine.", "Why does that matter to you?", "What's underneath that?", "Where did you learn to see it that way?", "What would you do differently if it were fully true?", "What are you not saying yet?", "If you had to keep one line from all this, what is it?"];
+const takesOf = a => a ? (a.takes && a.takes.length ? a.takes : [{a:a.a, at:a.at}]) : [];
+function qBlock(wq, compact){ const tk = takesOf(wq.ans), n = tk.length, last = tk[n-1];
+  const keep = wq.ans && wq.ans.keep ? '<div class="wqkeep"><span class="ok">Your line this week</span><p>' + esc(wq.ans.keep) + '</p></div>' : "";
+  const thread = n ? (compact ? '<div class="small">Your last take · ' + esc(fmt(last.at)) + '</div><p class="wqa">' + esc(last.a) + '</p>'
+    : '<div class="wqthread">' + tk.map((t,i) => '<div class="wqt"><span class="d">' + (i+1) + '</span><div><p>' + esc(t.a) + '</p><span class="small">' + esc(fmt(t.at)) + '</span></div></div>').join("") + '</div>') : "";
+  const depth = '<div class="wqdepth">' + [...Array(Math.max(n+1, 4))].map((_,i) => '<i class="' + (i < n ? "on" : i === n ? "now" : "") + '"></i>').join("") + '<span class="small">' + (n ? n + (n === 1 ? " take" : " takes") + " · go one layer deeper" : "open all week") + '</span></div>';
+  return '<div class="wq"><div class="serif wqq">' + esc(wq.q) + '</div>' + depth + keep + thread +
+    '<div class="wqask">' + esc(DEEPER[Math.min(n, DEEPER.length-1)]) + '</div><textarea class="field" data-wqa rows="3" placeholder="' + (n ? "Go deeper than last time" : "Any day this week") + '"></textarea><button class="btn solid" data-wqsave="' + esc(wq.q) + '" style="width:100%;margin-top:8px">' + (n ? "Add take " + (n+1) + " · +5" : "Save answer · +10") + '</button>' +
+    (wq.from && !n ? '<div class="small" style="margin-top:6px">From Malmasson, ' + esc(wq.from) + '</div>' : '<div class="small" style="margin-top:6px">Open until Sunday. Friday\'s check-in turns your takes into one line for Malmasson.</div>') + '</div>'; }
 document.addEventListener("click", e => { const b = e.target.closest("[data-wqsave]"); if (!b) return; const ta = b.parentElement.querySelector("[data-wqa]"), a = (ta && ta.value || "").trim(); if (!a) return;
-  const q = b.dataset.wqsave, id = qslug(q); set("answers", id, {q, a, at:nowIso(), week:mondayIso()}); set("wins", "ans-" + id, {key:"answer", label:"Answered: " + q.slice(0,40), xp:10, date:todayIso(), at:nowIso(), synced:false}); pop(10, b); });
+  const q = b.dataset.wqsave, id = qslug(q), cur = get("answers", id), tk = takesOf(cur).concat([{a, at:nowIso()}]), n = tk.length, xp = n === 1 ? 10 : 5;
+  set("answers", id, Object.assign({}, cur || {}, {q, a, at:nowIso(), week:(cur && cur.week) || mondayIso(), takes:tk}));
+  set("wins", n === 1 ? "ans-" + id : "ans-" + id + "-" + n, {key:"answer", label:(n === 1 ? "Answered: " : "Went deeper (" + n + "): ") + q.slice(0,40), xp, date:todayIso(), at:nowIso(), synced:false}); pop(xp, b); });
 
 /* ---------- Think ---------- */
 let openTheme = null, linkNote = null, openObs = null, thinkObsOpen = false;
 document.addEventListener("toggle", e => { if (e.target.closest && e.target.closest("#think-obs")) thinkObsOpen = e.target.open; }, true);
+let justSaved = null, justFiled = null;
 function renderThink(){
   renderJar();
+  const tTitle0 = id => ((all("threads").find(t => t.id === id) || {}).title || id);
   const meta = get("meta","think") || {}, threads = all("threads"), thoughts = all("thoughts");
   const liveT = threads.filter(t => t.state !== "landed" && t.state !== "letgo").sort((a,b) => (a.order||0) - (b.order||0));
   const count = t => thoughts.filter(x => x.thread === t.id).length + (Number(t.base)||0);
@@ -720,12 +749,13 @@ function renderThink(){
   const nxGot = nx && !!get("wins", "obs-" + odKey + "-" + nxI), age = meta.nextSet ? Math.max(0, Math.round((new Date(todayIso() + "T12:00:00") - new Date(meta.nextSet + "T12:00:00"))/86400000)) : null;
   const gl = [["Working on", meta.working || home().seasonGoal || ""], ["Bottleneck", bn ? (bn.s || bn.step) + (bn.m ? " · " + liveTxt(bn.m) : "") : ""]].filter(x => x[1]);
   $("think-glance").hidden = !gl.length && !nx;
-  $("think-glance").innerHTML = '<div class="lab"><span>At a glance</span><span>' + esc(meta.obsDate || "") + '</span></div>' + gl.map(x => '<div class="gl"><span class="ok">' + x[0] + '</span><span>' + esc(x[1]) + '</span></div>').join("") +
+  $("think-basis").textContent = meta.obsDate ? "Claude's read · " + meta.obsDate : "";
+  $("think-glance").innerHTML = '<div class="small" style="margin:-4px 0 10px">Read from your notes, wins and logs this week. Refreshed Wednesday and Friday.</div>' + gl.map(x => '<div class="gl"><span class="ok">' + x[0] + '</span><span>' + esc(x[1]) + '</span></div>').join("") +
     (nx ? '<button class="gl glnext' + (nxGot ? " done" : "") + '" data-obsstep="' + nxI + '"><span class="ok">Next move</span><span>' + esc(nx.step || nx.s || nx.t) + '<small>' + (nxGot ? "Done ✓ · a new one comes with the next sync" : age == null ? "tap when done · +10" : "set " + (age === 0 ? "today" : age === 1 ? "yesterday" : age + " days ago") + " · tap when done · +10") + '</small></span><span class="c">' + (nxGot ? "✓" : "") + '</span></button>' : "");
   // Observations (the detail, folded)
   $("think-obs").hidden = !obs.length;
   const od = meta.obsDate || "", wins = all("wins");
-  $("think-obs").innerHTML = '<details' + (thinkObsOpen ? " open" : "") + '><summary class="lab" style="margin:0"><span>Where you are · the detail</span><span>▾</span></summary><div style="margin-top:8px">' + obs.map((o,i) => { const wid = "obs-" + od.replace(/\W/g,"") + "-" + i, on = openObs === i, got = !!get("wins", wid);
+  $("think-obs").innerHTML = '<details' + (thinkObsOpen ? " open" : "") + '><summary class="lab" style="margin:0"><span>Why Claude thinks this</span></summary><div style="margin-top:8px">' + obs.map((o,i) => { const wid = "obs-" + od.replace(/\W/g,"") + "-" + i, on = openObs === i, got = !!get("wins", wid);
     return '<div class="obs ' + esc(o.kind || "") + (on ? " open" : "") + '"><button class="obshd" data-obs="' + i + '"><span class="ok">' + esc(({bottleneck:"Bottleneck", pattern:"Pattern", next:"Next move"})[o.kind] || "Note") + '</span><span>' + esc(o.t) + '</span><span class="chev">' + (on ? "−" : "+") + '</span></button>' +
       (on ? '<div class="obsx">' + (o.why ? '<div class="small"><b>Where I saw it</b> · ' + esc(o.why) + '</div>' : "") + (o.step ? '<button class="obsstep' + (got ? " done" : "") + '" data-obsstep="' + i + '"><span class="c">' + (got ? "✓" : "") + '</span><span>' + esc(o.step) + '</span><span class="xp">+10</span></button>' : "") + '</div>' : "") + '</div>'; }).join("") + '</div></details>';
   // Web
@@ -736,15 +766,21 @@ function renderThink(){
   $("think-web").innerHTML = '<svg viewBox="-10 -20 ' + (W+20) + ' ' + (H+36) + '" width="100%" class="web" role="img" aria-label="Your themes and how they connect">' +
     liveT.map(t => '<line x1="' + cx + '" y1="' + cy + '" x2="' + pos[t.id].x.toFixed(1) + '" y2="' + pos[t.id].y.toFixed(1) + '" class="spoke"/>').join("") +
     edges.map(([a,b]) => '<line x1="' + pos[a].x.toFixed(1) + '" y1="' + pos[a].y.toFixed(1) + '" x2="' + pos[b].x.toFixed(1) + '" y2="' + pos[b].y.toFixed(1) + '" class="link"/>').join("") +
-    '<circle cx="' + cx + '" cy="' + cy + '" r="26" class="me"/><text x="' + cx + '" y="' + (cy+5) + '" class="metx">You</text>' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="40" class="mehalo"/><circle cx="' + cx + '" cy="' + cy + '" r="26" class="me"/><text x="' + cx + '" y="' + (cy+5) + '" class="metx">You</text>' +
     liveT.map(t => { const c = count(t), r = 9 + Math.min(14, c*1.6), p2 = pos[t.id], lx = p2.x, ly = p2.y + (p2.y < cy ? -r - 7 : r + 15);
-      return '<g class="node' + (openTheme === t.id ? " on" : "") + (hot.has(t.id) ? " hot" : "") + '" data-theme="' + esc(t.id) + '"><circle cx="' + p2.x.toFixed(1) + '" cy="' + p2.y.toFixed(1) + '" r="' + r.toFixed(1) + '"/><text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + esc(t.title.length > 16 ? t.title.slice(0,15) + "…" : t.title) + '</text></g>'; }).join("") + '</svg>';
+      return '<g class="node' + (openTheme === t.id ? " on" : "") + (hot.has(t.id) ? " hot" : "") + (justFiled === t.id ? " fed" : "") + '" data-theme="' + esc(t.id) + '" style="--d:' + (-(liveT.indexOf(t) * 0.83) % 6).toFixed(2) + 's"><circle cx="' + p2.x.toFixed(1) + '" cy="' + p2.y.toFixed(1) + '" r="' + r.toFixed(1) + '"/><text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + esc(t.title.length > 16 ? t.title.slice(0,15) + "…" : t.title) + '</text></g>'; }).join("") + '</svg>';
   const ot = liveT.find(t => t.id === openTheme);
-  $("think-open").innerHTML = '<div class="small">Bigger dots have more notes. Orange ones are where your bottlenecks sit. Tap one.</div>';
+  $("think-open").innerHTML = '<div class="small" style="text-align:center">Bigger = more notes. Orange = a bottleneck sits there. Tap a theme to read it.</div>';
   $("tsheet").hidden = !ot;
   if (ot){ const lk = (ot.links || []).map(l => (threads.find(x => x.id === l) || {}).title || l);
     $("tsheet-body").innerHTML = '<div class="serif" style="font-size:26px;line-height:1.15;margin-bottom:6px">' + esc(ot.title) + '</div>' + (ot.q ? '<div class="small" style="margin-bottom:14px">' + esc(ot.q) + '</div>' : "") +
       '<div class="tread">' + esc(ot.read || "No read yet. It comes with Saturday's /life.") + '</div>' + (lk.length ? '<div class="small" style="margin-top:12px">Connected to ' + esc(lk.join(", ")) + '</div>' : ""); }
+  // Receipt (30 Nov 2026, his note: "I can't trust it to store"). Every note shows where it is: safe in the cloud, or kept on the phone until signal.
+  const mine = thoughts.filter(x => x.t).sort((a,b) => String(b.at).localeCompare(String(a.at))), waiting = new Set(queue.filter(q => q.col === "thoughts").map(q => q.id));
+  $("think-kept").textContent = mine.length ? mine.length + " kept" : "";
+  $("think-receipt").innerHTML = mine.slice(0,3).map(x => { const w = waiting.has(x.id);
+    return '<div class="rcpt' + (x.id === justSaved ? " new" : "") + '"><span class="st ' + (w ? "wait" : "ok") + '">' + (w ? "On this phone · sends when online" : "✓ Safe") + '</span><p>' + esc(x.t) + '</p><span class="small">' + esc(fmt(x.at)) + ' · ' + (x.thread && x.thread !== "mood" ? "in " + esc(tTitle0(x.thread)) : "Claude files it Wednesday or Friday") + '</span></div>'; }).join("") +
+    (mine.length > 3 ? '<div class="small" style="margin-top:8px">All ' + mine.length + ' notes live in your web below. Nothing is ever deleted.</div>' : "");
   // Loose notes: link by tapping a theme chip
   const tTitle = id => (threads.find(t => t.id === id) || {}).title || id;
   const sorted = thoughts.filter(x => x.filedBy === "claude" && !x.ok && x.thread && x.thread !== "mood").sort((a,b) => String(b.at).localeCompare(String(a.at)));
@@ -759,7 +795,7 @@ document.addEventListener("click", e => {
   const sb2 = e.target.closest("[data-sl]"); if (sb2){ const m = get("meta","money") || {}, log = Object.assign({}, m.saveLog || {}), k = sb2.dataset.sl, row = Object.assign({}, log[k] || {}); row[sb2.dataset.mo2] = !row[sb2.dataset.mo2]; log[k] = row; update("meta","money",{saveLog:log}); const sv = (m.save || []).find((x,i) => (x.k || String(i)) === k) || {}; xpTick("save-" + k + "-" + sb2.dataset.mo2, !!row[sb2.dataset.mo2], {key:"saved", label:"Kept a saving · " + String(sv.t || k).slice(0,30), xp:10}, sb2); return; }
   const pb = e.target.closest("[data-pot]"); if (pb){ const m = get("meta","money") || {}, pots = Object.assign({}, m.pots2 || {}); pots[pb.dataset.pot] = Math.max(0, (pots[pb.dataset.pot] || 0) + Number(pb.dataset.amt)); update("meta","money",{pots2:pots}); return; }
   const g = e.target.closest("[data-theme]"); if (g){ openTheme = openTheme === g.dataset.theme ? null : g.dataset.theme; render(); return; }
-  const f = e.target.closest("[data-file]"); if (f){ update("thoughts", f.dataset.file, {thread:f.dataset.to, filedBy:"you"}); return; }
+  const f = e.target.closest("[data-file]"); if (f){ justFiled = f.dataset.to; setTimeout(() => { justFiled = null; render(); }, 1400); update("thoughts", f.dataset.file, {thread:f.dataset.to, filedBy:"you"}); return; }
   const ob = e.target.closest("[data-obs]"); if (ob){ const i = Number(ob.dataset.obs); openObs = openObs === i ? null : i; render(); return; }
   const os = e.target.closest("[data-obsstep]"); if (os){ const meta = get("meta","think") || {}, i = Number(os.dataset.obsstep), o = (meta.observations || [])[i]; if (!o) return; const wid = "obs-" + String(meta.obsDate || "").replace(/\W/g,"") + "-" + i;
     if (get("wins", wid)) del("wins", wid); else { set("wins", wid, {key:"step", label:"Step · " + o.step, xp:10, date:todayIso(), at:nowIso(), synced:false}); pop(10, os); } return; }
@@ -802,6 +838,8 @@ function renderPeople(){
   renderEvents();
   renderInspire();
   const ps = people();
+  { const n0 = ps[0], bd = $("pe-bday"); $("pe-bnext").textContent = n0 ? "Next: " + n0.name + " · " + inText(n0.days).toLowerCase() : "";
+    if (!bd.dataset.init){ bd.dataset.init = 1; bd.open = localStorage.getItem("lo-bday") !== "0"; bd.addEventListener("toggle", () => localStorage.setItem("lo-bday", bd.open ? "1" : "0")); } }
   $("pe-next").innerHTML = ps.slice(0,5).map(p => { const ideas = openGifts().filter(g => g.who.toLowerCase() === p.name.toLowerCase());
     return '<div class="row"><span class="t">' + esc(p.name) + '<span>birthday' + (ideas.length ? " · idea: " + esc(ideas[0].t) : p.days <= 14 ? " · a message or a gift?" : "") + '</span></span><span class="' + (p.days <= 7 ? "warn" : "small") + '">' + esc(p.days < 7 ? inShort(p.days) + " " + p.next.getDate() : p.next.getDate() + " " + MONTHS[p.next.getMonth()].slice(0,3)) + '</span></div>'; }).join("") || '<div class="empty">Birthdays show here after the first sync.</div>';
   const lastCall = all("wins").filter(w => w.key === "call" || w.key === "text" || w.key === "family").sort((a,c) => String(c.at).localeCompare(String(a.at)))[0];
@@ -944,7 +982,9 @@ $("admin-form").addEventListener("submit", e => { e.preventDefault(); const t = 
 /* ---------- Render ---------- */
 let raf = 0;
 const R = {home:renderHome, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin};
-function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { (R[route] || renderHome)(); }); }
+/* Every fold says what it does (30 Nov 2026, his note: "easier to toggle and KNOW what im toggling, the text on those are always small"). Strips the old ▾ and adds a Show/Hide pill via CSS. */
+function tidyToggles(){ document.querySelectorAll("details > summary:not(.tg)").forEach(sm => { sm.classList.add("tg"); sm.querySelectorAll("span").forEach(sp => { if (/^\s*[▾▴]\s*$/.test(sp.textContent)) sp.remove(); }); sm.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[▾▴]\s*$/, ""); }); }); }
+function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { (R[route] || renderHome)(); tidyToggles(); }); }
 
 /* ---------- Boot ---------- */
 let session = null, offlineOk = false;
