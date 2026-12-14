@@ -183,7 +183,7 @@ function renderHome(){
   $("home-bonus").innerHTML = (h.boss ? '<span class="bchip"><b>Boss</b> ' + esc(h.boss.name) + (h.boss.status === "won" ? " ✓" : "") + '</span>' : "") + '<span class="bchip"><b>' + earned + '</b> badges</span>';
 
   // Tonight card
-  const td = tonightDoc(), wn = (td.wins||[]).filter(Boolean).length, gn = (td.grateful||[]).filter(Boolean).length, tdx = td.xp != null ? td.xp : 2*Math.min(wn+gn, 10), done = tonightDays();
+  const td = tonightDoc(), wn = (td.wins||[]).filter(Boolean).length, gn = (td.grateful||[]).filter(Boolean).length, tdx = td.xp != null ? td.xp : 2*Math.min(wn+gn+(td.be||[]).filter(Boolean).length, 15), done = tonightDays();
   const dayN = done.includes(todayIso()) ? done.length : done.length + 1;
   $("home-tonight").innerHTML = '<div class="lab"><span>Tonight' + (new Date().getHours() < 18 ? " · from 18:00" : "") + '</span><span>day ' + Math.min(dayN,30) + ' of 30</span></div><div class="focus-s">' + (td.done ? "Saved tonight · +" + tdx : "Today's wins, no matter how small") + '</div><div class="small">' + (td.done ? wn + ' wins · ' + gn + ' grateful · tap to add' : '5 wins · 5 grateful · +2 a line')  + '</div>';
   renderWrapBanner();
@@ -391,32 +391,35 @@ $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSh
 let tnDraft = null, tnTimer = 0;
 function renderTonight(){
   const d = todayIso(), doc = tonightDoc(d), done = tonightDays();
-  if (!tnDraft || tnDraft.date !== d) tnDraft = {date:d, wins:(doc.wins||[]).slice(), grateful:(doc.grateful||[]).slice()};
+  if (!tnDraft || tnDraft.date !== d) tnDraft = {date:d, wins:(doc.wins||[]).slice(), grateful:(doc.grateful||[]).slice(), be:(doc.be||[]).slice()};
   $("tn-date").textContent = dayName(d);
   const start = done[0] || d, s = new Date(start+"T12:00:00");
   const dayN = Math.min(30, Math.round((new Date(d+"T12:00:00") - s)/86400000) + 1);
   $("tn-day").textContent = "day " + dayN + " · " + done.length + " done";
   $("tn-dots").innerHTML = [...Array(30)].map((_,i) => { const di = new Date(s); di.setDate(s.getDate()+i); const iso = localIso(di); return '<i class="' + (done.includes(iso) ? "ok" : iso === d ? "now" : iso < d ? "miss" : "") + '" title="' + iso + '"></i>'; }).join("");
-  const N = {wins:5, grateful:5};
-  const box = (k, el) => { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tk === k) return; $(el).innerHTML = [...Array(N[k])].map((_,i) => '<input class="field line" data-tk="' + k + '" data-ti="' + i + '" placeholder="' + (i+1) + '." value="' + esc(tnDraft[k][i] || "") + '" enterkeyhint="next">').join(""); };
-  box("wins","tn-wins"); box("grateful","tn-grat");
-  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length;
-  $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5";
-  $("tn-done").textContent = doc.done ? "Saved · +" + (doc.xp || 0) + " ✓ (tap to update)" : "Save tonight · +" + 2*(wn+gn);
-  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && ((t.wins||[]).some(Boolean) || (t.grateful||[]).some(Boolean))).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful]].filter(([,l]) => (l||[]).some(Boolean)).map(([h,l]) => '<b>' + h + '</b>' + l.filter(Boolean).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
+  const N = {wins:5, grateful:5, be:5};
+  // Who do I want to be: he writes them out himself each night; the faint hint in each box is his own line from the last night he wrote one.
+  const lastBe = (all("tonight").filter(t => t.id < d && (t.be||[]).some(Boolean)).sort((a,c) => c.id.localeCompare(a.id))[0] || {}).be || [];
+  const hint = (k, i) => k === "be" && lastBe[i] ? lastBe[i] : (i+1) + ".";
+  const box = (k, el) => { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tk === k) return; $(el).innerHTML = [...Array(N[k])].map((_,i) => '<input class="field line" data-tk="' + k + '" data-ti="' + i + '" placeholder="' + esc(hint(k, i)) + '" value="' + esc(tnDraft[k][i] || "") + '" enterkeyhint="next">').join(""); };
+  box("wins","tn-wins"); box("grateful","tn-grat"); box("be","tn-be");
+  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length, bn = tnDraft.be.filter(x => x && x.trim()).length;
+  $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-bn").textContent = bn + " / 5";
+  $("tn-done").textContent = doc.done ? "Saved · +" + (doc.xp || 0) + " ✓ (tap to update)" : "Save tonight · +" + 2*(wn+gn+bn);
+  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && ((t.wins||[]).some(Boolean) || (t.grateful||[]).some(Boolean) || (t.be||[]).some(Boolean))).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful], ["Who I want to be", t.be]].filter(([,l]) => (l||[]).some(Boolean)).map(([h,l]) => '<b>' + h + '</b>' + l.filter(Boolean).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
 }
-function tnSave(){ const d = tnDraft.date, cur = get("tonight", d) || {}; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, at:nowIso()})); }
+function tnSave(){ const d = tnDraft.date, cur = get("tonight", d) || {}; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, be:tnDraft.be, at:nowIso()})); }
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.tk; if (!k) return; tnDraft[k][Number(e.target.dataset.ti)] = e.target.value;
-  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length; $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-done").textContent = "Save tonight · +" + 2*(wn+gn);
+  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length, bn = tnDraft.be.filter(x => x && x.trim()).length; $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-bn").textContent = bn + " / 5"; $("tn-done").textContent = "Save tonight · +" + 2*(wn+gn+bn);
   clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.tk){ e.preventDefault(); const n = e.target.nextElementSibling; if (n) n.focus(); else e.target.blur(); } });
 $("tn-done").addEventListener("click", () => {
-  const d = tnDraft.date, n = tnDraft.wins.slice(0,5).filter(x => x && x.trim()).length + tnDraft.grateful.slice(0,5).filter(x => x && x.trim()).length, cur = get("tonight", d) || {};
+  const d = tnDraft.date, n = tnDraft.wins.slice(0,5).filter(x => x && x.trim()).length + tnDraft.grateful.slice(0,5).filter(x => x && x.trim()).length + tnDraft.be.slice(0,5).filter(x => x && x.trim()).length, cur = get("tonight", d) || {};
   if (!n){ $("tn-toast").textContent = "Write one line, even a small one."; return; }
   clearTimeout(tnTimer); const wid = "tonight-" + d, old = cur.win && cur.win !== wid ? get("wins", cur.win) : null, prev = cur.xp != null ? cur.xp : (old ? Number(old.xp)||0 : 0), xp = Math.max(2*n, prev), gain = xp - prev;
   if (old) del("wins", cur.win);
   set("wins", wid, {key:"tonight", label:"Tonight · " + n + " lines", xp, date:d, at:nowIso(), synced:false});
-  set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, done:true, xp, at:nowIso()}));
+  set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, be:tnDraft.be, done:true, xp, at:nowIso()}));
   if (gain > 0) pop(gain, $("tn-done"));
   $("tn-toast").textContent = gain > 0 ? "Saved. +" + gain + "." : "Saved.";
 });

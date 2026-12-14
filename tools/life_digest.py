@@ -45,6 +45,9 @@ def main(argv):
                 out.append("- Wins: " + "; ".join(w))
             if g:
                 out.append("- Grateful: " + "; ".join(g))
+            b = [x.strip() for x in t.get("be", []) if x and x.strip()]
+            if b:
+                out.append("- Who I want to be: " + "; ".join(b))
         for th in sorted(day["thoughts"], key=lambda x: str(x.get("at", ""))):
             out.append("- Note%s: %s" % (" [" + th["thread"] + "]" if th.get("thread") else "", th.get("t", "")))
             tot["notes"] += 1
