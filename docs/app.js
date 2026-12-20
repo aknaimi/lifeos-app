@@ -1084,7 +1084,6 @@ $("login-new").addEventListener("click", async () => {
 document.querySelectorAll(".brand").forEach(b => { b.style.cursor = "pointer"; b.title = "Tap to refresh"; b.addEventListener("click", async () => { if (!sb || !session) return; setSync("Refreshing"); await flush(); await pull(); setSync("Up to date"); setTimeout(() => setSync(""), 1200); }); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 boot();
-})();
 
 /* ---------- Statement upload (29 Nov 2026, his ask): read the Revolut export on the phone, keep only monthly totals ---------- */
 const ST_CATS = [["Eating out",/restaurant|cafe|café|coffee|joe|juice|salad|burger|pizza|sushi|kebab|bar |brasserie|bistro|uber ?eats|deliveroo|boulangerie|paul|mcdonald|starbucks|cocodile|josam/i],
@@ -1159,3 +1158,4 @@ function renderStmt(){
 document.addEventListener("change", e => { if (e.target && e.target.id === "st-file" && e.target.files[0]) stUpload(e.target.files[0]); });
 document.addEventListener("click", e => { const g = e.target.closest("[data-sgmove]"); if (g){ xpTick(g.dataset.sgmove, !get("wins", g.dataset.sgmove), {key:"money", label:"Moved pay from SG to Revolut", xp:5}, g); renderStmt(); return; } const b = e.target.closest("[data-split]"); if (!b) return; const id = "split-" + b.dataset.split + "-" + b.dataset.sm;
   xpTick(id, !get("wins", id), {key:"money", label:"Moved this month's half · " + b.dataset.split, xp:5}, b); renderStmt(); });
+})();
