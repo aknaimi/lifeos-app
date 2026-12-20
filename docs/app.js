@@ -148,7 +148,7 @@ const MORE_WINS = [
   {key:"prep",label:"Cooked or prep day",xp:10},{key:"pen",label:"Wrote with a pen",xp:10},{key:"learn",label:"Learned something new",xp:10},
   {key:"museum",label:"Museum or gallery",xp:20},{key:"kind",label:"Was kind to myself",xp:10}];
 // Activities that live on the photo tiles; their quick-log chips are hidden so they can't score twice.
-const TILE_WIN = {padel:"padel", read:"read", walk:"phoneless", sauna:"sauna", nw:"nw"}, ON_TILES = ["padel","read","phoneless","sauna"];
+const TILE_WIN = {padel:"padel", read:"read", walk:"phoneless", sauna:"sauna"}, ON_TILES = ["padel","read","phoneless","sauna"];
 const MAIN8 = ["gym","padel","opener","date","phoneoff","spont","event","journal"], SKIP = ["pocket3","admin","gift"];
 function winButtons(){ const m = get("meta","winButtons"); if (m && m.items) return m.items.filter(w => !ON_TILES.includes(w.key)); const t = home().xpTable || []; return MAIN8.filter(k => !ON_TILES.includes(k)).map(k => t.find(w => w.key === k)).filter(Boolean).map(w => ({key:w.key, label:w.key === "gym" ? "Gym" : w.key === "phoneoff" ? "Phone off at 9, alarm clock on ⏰" : w.label, xp:w.key === "gym" ? 20 : w.xp})); }
 function moreWins(){ const mine = winButtons().map(w => w.key), t = (home().xpTable || []).filter(w => !SKIP.includes(w.key)).map(w => ({key:w.key, label:w.label, xp:w.xp})); const pool = t.concat(MORE_WINS.filter(w => !t.find(x => x.key === w.key))); return pool.filter(w => !mine.includes(w.key) && !ON_TILES.includes(w.key)); }
@@ -188,11 +188,6 @@ function renderHome(){
   $("home-tonight").innerHTML = '<div class="lab"><span>Tonight' + (new Date().getHours() < 18 ? " · from 18:00" : "") + '</span><span>day ' + Math.min(dayN,30) + ' of 30</span></div><div class="focus-s">' + (td.done ? "Saved tonight · +" + tdx : "Today's wins, no matter how small") + '</div><div class="small">' + (td.done ? wn + ' wins · ' + gn + ' grateful · tap to add' : '5 wins · 5 grateful · +2 a line')  + '</div>';
   renderWrapBanner();
 
-  // Naimi Wisdom: one direct block (27 Nov 2026: monthly to-dos + ideas, not a list, nothing flashing)
-  const nm = todayIso().slice(0,7), nwd = get("nw", nm) || {}, NWT = [["upload","Upload this month's photos and footage to Drive or the MacBook drop zone"],["friends","Send your latest video to 3 friends, ask for one note each"]], nwNext = NWT.find(x => !nwd[x[0]]), nIdeas = all("nwIdeas").length;
-  $("home-nw").innerHTML = '<div class="nwhd"><span>Naimi Wisdom</span><span class="small">' + NWT.filter(x => nwd[x[0]]).length + ' of 2 this month' + (nIdeas ? " · " + nIdeas + " idea" + (nIdeas > 1 ? "s" : "") : "") + '</span></div>' +
-    (nwNext ? '<button class="nwnext" data-nwdo="' + nwNext[0] + '"><span class="c"></span><span>' + esc(nwNext[1]) + '</span></button>' : '<div class="small" style="margin:6px 0">Both done this month ✓</div>') +
-    '<form class="nwidea" id="nw-form" autocomplete="off"><input class="field" id="nw-idea" placeholder="Video idea, one line" aria-label="Video idea"><button class="btn sm" type="submit">Add</button></form>';
   // Question of the week on Home
   const wq = weekQ(); $("home-wq").hidden = !wq; if (wq) $("home-wq").innerHTML = '<div class="lab"><span>This week\'s question</span><a href="#think">All takes ›</a></div>' + qBlock(wq, true);
   // Out there: the event he's going to, else the best pick
@@ -890,8 +885,6 @@ const evDay = iso => new Date(iso).toLocaleDateString("en-GB",{weekday:"short", 
 const evLive = () => { const now = Date.now() - 2*3600000; return all("events").filter(e => e.start && !e.no && new Date(e.start).getTime() > now).sort((a,b) => String(a.start).localeCompare(String(b.start))); };
 function renderEvents(){ const ev = evLive();
   $("pe-events").innerHTML = '<div class="lab"><span>Out there · next 7 days</span><span>' + ev.length + '</span></div>' + (ev.map(e => '<div class="evrow' + (e.going ? " going" : "") + '"><div class="t"><b>' + (e.best ? "★ " : "") + esc(e.t) + '</b><span>' + esc(evDay(e.start)) + (e.where ? " · " + esc(e.where) : "") + (e.price ? " · " + esc(e.price) : "") + '</span>' + (e.why ? '<span class="why">' + esc(e.why) + '</span>' : "") + '</div><div class="evbtns">' + (e.url ? '<a class="btn solid sm" href="' + esc(e.url) + '" target="_blank" rel="noopener">Sign up ↗</a>' : "") + '<a class="btn sm' + (e.going ? " on" : "") + '" href="' + esc(gcal(e)) + '" target="_blank" rel="noopener" data-going="' + esc(e.id) + '">' + (e.going ? "✓ In calendar" : "+ Calendar") + '</a><button class="x" data-evno="' + esc(e.id) + '" aria-label="Not for me: ' + esc(e.t) + '">×</button></div></div>').join("") || '<div class="empty">Saturday\'s /life drops the week\'s picks here.</div>'); }
-document.addEventListener("click", e => { const n = e.target.closest("[data-nwdo]"); if (!n) return; const nm = todayIso().slice(0,7); update("nw", nm, {[n.dataset.nwdo]: todayIso()}); set("wins", "nw-" + n.dataset.nwdo + "-" + nm, {key:"nw", label:"NW · " + n.dataset.nwdo, xp:10, date:todayIso(), at:nowIso(), synced:false}); pop(10, n); });
-document.addEventListener("submit", e => { if (e.target.id !== "nw-form") return; e.preventDefault(); const v = $("nw-idea").value.trim(); if (!v) return; add("nwIdeas", {t:v, at:nowIso(), date:todayIso()}); $("nw-idea").value = ""; toast($("home-offToast"), "Idea saved for /nw."); });
 // Add to calendar = a prefilled Google Calendar event (2 h), one tap to save it there (27 Nov 2026, his ask)
 const gutc = d => d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
 function gcal(e){ const a = new Date(e.start), b = new Date(a.getTime() + 2*3600000);
