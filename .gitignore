@@ -4,3 +4,4 @@ seed/
 .venv/
 docs/seed.local.json
 supabase/
+prototypes/world/data.local.js

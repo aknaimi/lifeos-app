@@ -561,3 +561,26 @@ details[open]>summary.tg::after{content:"Hide";color:var(--muted)}
 #body-fuel .chip{min-height:34px;padding:6px 12px;font-size:13px;width:auto;flex:none}
 summary.tg>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 summary.tg>span:first-child{flex:1 1 auto}
+
+/* Treasury + buys in Money (20 Dec 2026) */
+.panel.tre{background:radial-gradient(120% 90% at 100% 0%,rgba(59,47,10,.92) 0%,rgba(20,18,10,.9) 55%,rgba(11,13,8,.9) 100%);border-color:rgba(255,230,160,.22)}
+.tre-hd,.buys-hd{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+.tre-hd .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,230,160,.75)}
+.tre-hd .op{font-size:13px;color:#ffe6a0}
+.tre-big{font-family:var(--serif);font-size:46px;line-height:1;margin:8px 0 3px;color:#fff3c4;font-variant-numeric:tabular-nums}
+.tre-s{font-size:12.5px;color:rgba(233,223,194,.7)}
+.tre-line{width:100%;height:64px;display:block;margin:10px 0 6px}
+.tre-prog{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 4px}.tre-prog i{display:block;height:100%;background:linear-gradient(90deg,#c3922f,#ffe6a0)}
+.tre-ps{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(233,223,194,.7)}
+.tre-qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.tre-qs span{font-size:11px;text-align:center;border:1px solid rgba(255,230,160,.18);border-radius:10px;padding:6px 2px;line-height:1.25}
+.tre-qs b{display:block;font-weight:500;color:#fff3c4}
+.tre-more{margin-top:16px}
+.tre-chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.tre-chips button{flex:none;font:500 12px var(--sans);color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:20px;padding:7px 11px}
+.tre-chips button.on{background:#fff3c4;color:#2a1f05;border-color:#fff3c4}
+.tre-more .row .in{color:var(--glow)}
+.buys-hd b{font-weight:500;font-size:16px;display:block}
+.buys-hd i{font-style:normal}
+.buys .row:first-of-type{margin-top:10px}
+.tag.tb{font-style:normal;font-size:11px;padding:2px 7px;border-radius:8px;background:rgba(255,179,107,.15);color:#ffd2a3}

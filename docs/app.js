@@ -568,9 +568,70 @@ function subsTotal(m){ const p = subsPart(m); if (!p) return 0; const s = (p.ite
 const TAX = 0.285; // French micro-entreprise, BNC libéral, 2026: URSSAF 26.1% + versement libératoire 2.2% + formation 0.2%. ACRE (asked for, not confirmed) would roughly halve the URSSAF part. Estimate.
 const BIG = ["Watches","Trips"];
 let moMonth = null;
+/* ---------- The Treasury (2027 forecast, 20 Dec 2026) and this month's buys ----------
+   meta/money.forecast holds the inputs; buys are logged from any Claude chat (tools/log_buy.py).
+   All after tax; only "invoiced" is before tax (forecast.aside is set aside). No ceiling: the ladder
+   always shows the next rung above where you are. */
+const e50 = n => (n < 0 ? "−€" : "€") + Math.abs(Math.round(n / 50) * 50).toLocaleString("en-GB");
+let treOpen = false, trePick = "likely";
+function treProject(F, inv){
+  const buys = all("buys"), set = F.set || "2026-12-20";
+  const off = m => buys.filter(b => !b.plan && (b.date || "") >= set && (m === 0 ? b.date < "2027-01" : (b.date || "").slice(0,7) === "2027-" + String(m).padStart(2,"0"))).reduce((a,b) => a + (b.eur || 0), 0);
+  let c = F.cashNow - F.oneoffs.filter(o => o.m === 0).reduce((a,o) => a + o.eur, 0) - off(0); const p = [c];
+  for (let m = 1; m <= 12; m++){ c += inv * (1 - F.aside) - F.burn.target - (F.bets || 0); F.oneoffs.filter(o => o.m === m).forEach(o => c -= o.eur); c -= off(m); p.push(c); }
+  return p;
+}
+function renderTreasury(m){
+  const F = m.forecast, el = $("mo-tre");
+  el.hidden = !F; if (!F) return;
+  const inv = F.invoiced[trePick] || F.invoiced.likely, L = treProject(F, inv), lo = treProject(F, F.invoiced.low), hi = treProject(F, F.invoiced.high), end = L[12];
+  const oneTot = F.oneoffs.reduce((a,o) => a + o.eur, 0), need = t => ((t - F.cashNow + oneTot) / 12 + F.burn.target + (F.bets || 0)) / (1 - F.aside);
+  const rungs = F.rungs || [], nxt = rungs.find(r => r.eur > end) || rungs[rungs.length - 1] || {eur: end * 1.5, t: "Next"};
+  const w = 320, h = 64, mn = Math.min(...lo, ...L), mx = Math.max(...hi, ...L), X = i => i / 12 * w, Y = v => h - 4 - (v - mn) / ((mx - mn) || 1) * (h - 8);
+  const d = p => p.map((v,i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
+  const band = d(hi) + lo.slice().reverse().map((v,i) => "L" + X(12 - i).toFixed(1) + " " + Y(v).toFixed(1)).join("") + "Z";
+  const M = "JFMAMJJASOND", S = [["low","Low"],["likely","Likely"],["high","High"],["breakout","Breakout"]].filter(([k]) => F.invoiced[k]);
+  let html = '<button class="tre-hd" id="mo-treTap" aria-expanded="' + treOpen + '"><span class="k">💰 The Treasury · 2027</span><span class="op">' + (treOpen ? "Close" : "Open") + ' ›</span></button>' +
+    '<div class="tre-big">' + e50(end) + '</div><div class="tre-s">on 31 Dec 2027, ' + (trePick === "likely" ? "likely case" : trePick + " case") + ', after tax, every trip and the Sprite</div>' +
+    '<svg class="tre-line" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><path d="' + band + '" fill="#ffe6a0" fill-opacity=".08"/><path d="' + d(L) + '" fill="none" stroke="#ffd46b" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="tre-prog"><i style="width:' + Math.min(100, Math.max(0, end / nxt.eur * 100)) + '%"></i></div>' +
+    '<div class="tre-ps"><span>' + e50(end) + ' of ' + e50(nxt.eur) + ', ' + esc((nxt.t || "").toLowerCase()) + '</span><span>no ceiling ↑</span></div>' +
+    '<div class="tre-qs">' + (F.quarters || []).map(q => '<span>' + esc(q.q) + '<b>' + esc(q.t.split(",")[0].split(" or ")[0]) + '</b></span>').join("") + '</div>';
+  if (treOpen){
+    html += '<div class="tre-more">' +
+      '<div class="tre-chips">' + S.map(([k,t]) => '<button data-tpick="' + k + '" class="' + (trePick === k ? "on" : "") + '">' + t + ' · ' + e50(F.invoiced[k]) + '</button>').join("") + '</div>' +
+      '<div class="small">Invoiced a month, before tax. ' + Math.round(F.aside * 100) + '% set aside for URSSAF and income tax. Everything else here is after tax.</div>' +
+      '<div class="lab" style="margin-top:16px"><span>The ladder · no ceiling</span></div>' +
+      rungs.filter((r, i) => end >= r.eur || i <= rungs.indexOf(nxt) + 1).reverse().map(r => '<div class="row"><span class="t">' + e50(r.eur) + ' · ' + esc(r.t) + '<span>' + esc(r.line || "") + '</span></span><span class="small">' + (end >= r.eur ? "✓ on this path" : "needs " + e50(need(r.eur)) + "/mo") + '</span></div>').join("") +
+      '<div class="lab" style="margin-top:16px"><span>A trip every quarter</span></div>' +
+      (F.quarters || []).map(q => '<div class="row"><span class="t">' + esc(q.q) + ' · ' + esc(q.t) + '<span>' + esc(q.sub || "") + '</span></span><span>~' + e50(q.eur) + '</span></div>').join("") +
+      '<div class="lab" style="margin-top:16px"><span>What goes out in 2027</span></div>' +
+      F.oneoffs.filter(o => o.m > 0).map(o => '<div class="row"><span class="t">' + esc(o.t) + '</span><span' + (o.eur < 0 ? ' class="in"' : "") + '>' + M[o.m - 1] + ' · ' + (o.eur < 0 ? "+" + e50(-o.eur) : o.eur ? e50(o.eur) : "work") + '</span></div>').join("") +
+      (F.us ? '<div class="small" style="margin-top:12px">🇺🇸 ' + esc(F.us.t) + ': ' + esc(F.us.note) + '</div>' : "") +
+      '<div class="small" style="margin-top:8px">Spending guard: ' + e50(F.burn.target) + ' a month, amber past ' + e50(F.burn.amber) + ', red past ' + e50(F.burn.ceiling) + '. On spending, never on earning. Estimates.</div></div>';
+  }
+  el.innerHTML = html;
+  $("mo-treTap").onclick = () => { treOpen = !treOpen; renderTreasury(m); };
+  el.querySelectorAll("[data-tpick]").forEach(b => b.onclick = () => { trePick = b.dataset.tpick; renderTreasury(m); });
+}
+let buysOpen = false;
+function renderBuys(m){
+  const F = m.forecast || {oneoffs: []}, mo = todayIso().slice(0,7), el = $("mo-buys");
+  const buys = all("buys").filter(b => (b.date || "").startsWith(mo)).sort((a,b) => (b.date || "").localeCompare(a.date || ""));
+  const mIdx = mo === "2026-12" ? 0 : (mo.startsWith("2027-") ? Number(mo.slice(5)) : -1);
+  const toBuy = F.oneoffs.filter(o => o.m === mIdx && o.s !== "spent" && !(o.eur < 0) && !buys.some(b => b.t === o.t));
+  el.hidden = !buys.length && !toBuy.length; if (el.hidden) return;
+  const spent = buys.reduce((a,b) => a + (b.eur || 0), 0), left = toBuy.reduce((a,o) => a + o.eur, 0);
+  el.innerHTML = '<button class="buys-hd" id="mo-buysTap" aria-expanded="' + buysOpen + '"><span><b>This month\'s buys</b><span class="small">' + buys.length + ' logged' + (toBuy.length ? ' · ' + toBuy.length + ' to buy' : "") + '</span></span><span class="small">' + eur(spent) + ' spent' + (left ? ' · ' + eur(left) + ' to go' : "") + ' <i>' + (buysOpen ? "⌄" : "›") + '</i></span></button>' +
+    (buysOpen ? toBuy.map(o => '<div class="row"><span class="t">' + esc(o.t) + '</span><span><em class="tag tb">to buy</em> ' + eur(o.eur) + '</span></div>').join("") +
+      buys.map(b => '<div class="row"><span class="t">' + esc(b.t) + '<span>' + esc(fmt(b.date)) + (b.cur && b.cur !== "EUR" ? " · " + (b.cur === "GBP" ? "£" : "$") + Math.round(b.amount) : "") + '</span></span><span>' + eur(b.eur) + '</span></div>').join("") +
+      '<div class="small" style="margin-top:10px">Say "bought X, €Y" in any Claude chat and it lands here.</div>' : "");
+  $("mo-buysTap").onclick = () => { buysOpen = !buysOpen; renderBuys(m); };
+}
 function renderMoney(){
   const m = get("meta","money") || {}, burn = (m.burn || {}).eur || 0, subs = subsTotal(m), cuts = get("meta","subCuts") || {};
   $("mo-updated").textContent = m.updated ? "Updated " + m.updated : "";
+  renderTreasury(m); renderBuys(m);
   const sk = m.skillSpend || null;
   $("mo-tiles").innerHTML =
     '<div class="tile3"><div class="hd"><span>Saved</span></div><div><div class="n">' + esc(m.saved || "to fill") + '</div><div class="small">' + (m.emergencyFund ? "✓ emergency fund covered" : "emergency fund: to set") + '</div></div></div>' +
