@@ -78,8 +78,8 @@ function live(){
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ["home","tonight","body","money","think","people","wish","admin"];
-const TAB_OF = {tonight:"home", wish:"people"};
+const VIEWS = ["home","gravity","tonight","body","money","think","people","wish","admin"];
+const TAB_OF = {tonight:"home", gravity:"home", wish:"people"};
 let route = "home";
 function show(){
   let k = (location.hash || "#home").slice(1); if (k === "gifts") k = "people";
@@ -127,6 +127,85 @@ function capture(text, toastEl){
   return true;
 }
 
+
+/* ---------- Gravity (20 Dec 2026, his pick from the world prototypes) ----------
+   The 20:00 door: loops fall towards you as their day comes. Three cards at a time:
+   Land it (+10, same win ids as the To do room), Next week (moves the due date), Let go (parks it, no XP).
+   Birthdays in the next 7 days fall in too. Capture goes to Think, sorted on Wednesday. After 21:00: done. */
+let gvRaf = 0, gvOpen = null, gvSession = {land:0, push:0, go:0, cap:0};
+const gvWeek = () => get("gravity", mondayIso()) || {};
+function gvLoops(){
+  const out = [], hide = new Set(gvWeek().hide || []);
+  all("admin").filter(s => s.state !== "done" && s.state !== "park").forEach(s => { const d = adminDue(s); const n = d ? daysTo(d) : null;
+    const mine = s.state !== "wait"; out.push({k:"a:" + s.id, kind:mine ? "todo" : "wait", id:s.id, t:s.t, g:s.g || "Other", in:n, late:mine && n != null && n < 0, soon:mine && n != null && n >= 0 && n < 7}); });
+  const yr = todayIso().slice(0,4);
+  people().filter(p => p.days <= 7).forEach(p => { const k = "b:" + slug(p.name) + "-" + yr; if (hide.has(k) || get("wins", "bday-" + slug(p.name) + "-" + yr)) return;
+    out.push({k, kind:"bday", t:p.name + "'s birthday", g:"People", in:p.days, late:false, soon:true}); });
+  const boss = (home().boss || {}).name; if (boss) out.push({k:"boss", kind:"boss", t:"Boss: " + boss, g:"People", in:null, late:false, soon:false});
+  return out.filter(l => !hide.has(l.k));
+}
+const gvWhen = l => l.in == null ? "" : l.in < 0 ? (-l.in === 1 ? "1 day late" : -l.in + " days late") : l.in === 0 ? "today" : l.in === 1 ? "tomorrow" : "in " + l.in + " days";
+const GV_EM = {Money:"💰", "Tax and paperwork":"📜", Chores:"🧺", Security:"🔐", Trips:"🧭", Phone:"📱", Other:"📌", People:"❤️"};
+function renderGravity(){
+  const L = gvLoops(), week = L.filter(l => l.late || l.soon).sort((a,b) => a.in - b.in), late = new Date().getHours() >= 21;
+  $("gv-date").textContent = new Date().toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"short"});
+  $("gv-h").textContent = week.length ? week.length + (week.length === 1 ? " thing" : " things") + " falling in this week" : "Nothing falling in this week";
+  $("gv-xp").textContent = xpNow() + " XP";
+  const cards = week.slice(0, 3);
+  $("gv-cards").innerHTML = (cards.length ? '<div class="gv-lab"><span>Three at a time</span><span>' + week.length + ' left</span></div>' : '<div class="gv-lab"><span>All landed for this week</span><span></span></div><a class="gv-next" href="#tonight">Now Tonight ›</a>') +
+    cards.map(l => '<div class="gv-card' + (gvOpen === l.k ? " open" : "") + '" data-gk="' + esc(l.k) + '"><div class="t">' + (GV_EM[l.g] || "📌") + " " + esc(l.t) + '</div><div class="d ' + (l.late ? "late" : "soon") + '">' + esc(gvWhen(l)) + ' · ' + esc(l.g) + '</div>' +
+      '<div class="gv-btns"><button type="button" class="go" data-gdo="land">' + (l.kind === "bday" ? "Sent wishes · +5" : "Land it · +10") + '</button>' + (l.kind === "todo" ? '<button type="button" data-gdo="push">Next week</button>' : "") + '<button type="button" data-gdo="go">Let go</button></div></div>').join("");
+  const dn = $("gv-done"); dn.hidden = !late;
+  if (late){ const S = gvSession, td = get("tonight", todayIso()) || {};
+    dn.innerHTML = '<svg viewBox="0 0 120 120" width="104"><circle cx="60" cy="60" r="42" fill="#1c4a3a" opacity=".5"/><circle cx="60" cy="60" r="18" fill="#2f6b55"/></svg><div class="gv-dh">Done for today.</div><div class="small">' +
+      [S.land && S.land + " landed", S.push && S.push + " pushed", S.go && S.go + " let go", S.cap && S.cap + " captured"].filter(Boolean).join(" · ") + (S.land || S.push || S.go || S.cap ? ". " : "") + 'Whatever is still out there can wait. That\'s fine.</div>' +
+      (td.done ? "" : '<a class="gv-next" href="#tonight">Tonight first ›</a>') + '<div class="gv-off">📵 Phone off. See you at 8.</div><button type="button" class="gv-peek" id="gv-peek">Look anyway</button>';
+    $("gv-peek").onclick = () => { dn.hidden = true; }; }
+  cancelAnimationFrame(gvRaf); gvSky(L);
+}
+function gvSky(L){
+  const svg = $("gv-sky"), W = svg.clientWidth || innerWidth, H = svg.clientHeight || innerHeight * .5;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  const cx = W/2, cy = H*.55, R = Math.min(W/2 - 16, H*.46), ang = L.map((l,j) => (j * 2.39996) % 6.283);
+  const rad = (l, j) => { const d = l.in == null ? 99 : l.in; return l.late ? R*(.2 + (j%3)*.04) : d <= 7 ? R*(.32 + d/7*.24) : d <= 60 ? R*(.6 + (d-7)/53*.26) : R*(.9 + (j%5)*.02); };
+  const base = '<defs><radialGradient id="gvc"><stop offset="0" stop-color="#f2fff8"/><stop offset=".3" stop-color="#8fffc6"/><stop offset=".7" stop-color="#2bd47f33"/><stop offset="1" stop-color="#2bd47f00"/></radialGradient></defs>' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="' + R*.3 + '" fill="url(#gvc)"/><circle cx="' + cx + '" cy="' + cy + '" r="' + R*.56 + '" fill="none" stroke="#c8ffe2" stroke-opacity=".3" stroke-dasharray="2 5"/>' +
+    '<text x="' + cx + '" y="' + (cy - R*.56 - 8) + '" font-size="8" fill="#c8ffe2" opacity=".75" letter-spacing="1.6" text-anchor="middle">THIS WEEK</text><circle cx="' + cx + '" cy="' + cy + '" r="' + R*.92 + '" fill="none" stroke="#fff" stroke-opacity=".08" stroke-dasharray="1 6"/>';
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frame = t => {
+    if (route !== "gravity") return;
+    let s = base;
+    L.forEach((l,j) => { const r = rad(l,j), a = ang[j] + (still ? 0 : t * (l.late ? .0004 : .00004)), x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r*.78;
+      const col = l.kind === "boss" ? "#ff8fb1" : l.late ? "#ff7a7a" : l.soon ? "#ffc58a" : "rgba(200,255,226,.5)";
+      if (l.late) s += '<line x1="' + x + '" y1="' + y + '" x2="' + (x + (x-cx)*.22) + '" y2="' + (y + (y-cy)*.22) + '" stroke="#ff8a6b" stroke-width="2" stroke-linecap="round" opacity=".6"/>';
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + (l.kind === "boss" ? 4 : l.late ? 3.6 : l.soon ? 3 : 1.7) + '" fill="' + col + '"/>'; });
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="22" fill="#f2fff8"/><text x="' + cx + '" y="' + (cy-3) + '" font-size="9.5" font-weight="600" fill="#03251a" text-anchor="middle" dominant-baseline="central">YOU</text><text x="' + cx + '" y="' + (cy+8) + '" font-size="7.5" fill="#2a6b55" text-anchor="middle" dominant-baseline="central">' + esc(levelNow ? levelNow().title || "" : "") + '</text>';
+    svg.innerHTML = s; if (!still) gvRaf = requestAnimationFrame(frame); };
+  gvRaf = requestAnimationFrame(frame);
+}
+function levelNow(){ const xp = xpNow(), lv = (home().levels || []).filter(l => l.xp <= xp).sort((a,b) => b.xp - a.xp)[0]; return lv || {}; }
+document.addEventListener("click", e => {
+  const c = e.target.closest(".gv-card"); if (!c) return; const b = e.target.closest("[data-gdo]"), k = c.dataset.gk;
+  if (!b){ gvOpen = gvOpen === k ? null : k; renderGravity(); return; }
+  const L = gvLoops(), l = L.find(x => x.k === k); if (!l) return; const act = b.dataset.gdo, wk = mondayIso(), hideIt = () => { const g = gvWeek(); update("gravity", wk, {hide:(g.hide || []).concat([k])}); };
+  if (l.kind === "todo"){ const s = get("admin", l.id); if (!s) return;
+    if (act === "land"){ if (s.every){ const d = todayIso(), nd = addDays(d, s.every); set("wins", "admin-" + l.id + "-" + d, {key:"admin", label:"Chore · " + s.t, xp:10, date:d, at:nowIso(), synced:false}); update("admin", l.id, {due:nd, date:fmt(nd), lastDone:d}); }
+      else { update("admin", l.id, {prev:s.state, state:"done", tickedByYou:true, doneAt:todayIso()}); set("wins", "admin-" + l.id, {key:"admin", label:"Admin · " + s.t, xp:10, date:todayIso(), at:nowIso(), synced:false}); }
+      pop(10, b); gvSession.land++; }
+    if (act === "push"){ const from = adminDue(s) && daysTo(adminDue(s)) > 0 ? adminDue(s) : todayIso(), nd = addDays(from, 7); update("admin", l.id, {due:nd, date:fmt(nd), pushed:(s.pushed || 0) + 1}); gvSession.push++; toast($("gv-toast"), "Moved to " + esc(fmt(nd)) + ".", () => update("admin", l.id, {due:s.due || "", date:s.date || "", pushed:s.pushed || 0})); }
+    if (act === "go"){ update("admin", l.id, {prev:s.state, state:"park", letGo:todayIso()}); gvSession.go++; toast($("gv-toast"), "Let go: " + esc(s.t) + ". It's in To do, parked.", () => update("admin", l.id, {state:s.state, letGo:""})); }
+  } else {
+    if (act === "land" && l.kind === "bday"){ xpTick("bday-" + k.slice(2), true, {key:"family", label:"Birthday wishes · " + l.t.replace(/'s birthday$/, ""), xp:5}, b); gvSession.land++; }
+    if (act === "go" || act === "land") hideIt(); if (act === "go") gvSession.go++;
+  }
+  gvOpen = null; c.classList.add("gone"); setTimeout(render, 380);
+});
+$("gv-capbtn").addEventListener("click", () => { const f = $("gv-cap"); f.hidden = !f.hidden; if (!f.hidden) $("gv-capt").focus(); });
+$("gv-cap").addEventListener("submit", e => { e.preventDefault(); if (capture($("gv-capt").value, $("gv-toast"))){ $("gv-capt").value = ""; gvSession.cap++; toast($("gv-toast"), "Kept. It waits for Wednesday."); } });
+$("gv-end").addEventListener("click", () => { const dn = $("gv-done"), S = gvSession;
+  dn.innerHTML = '<div class="gv-dh">Done for today.</div><div class="small">' + [S.land && S.land + " landed", S.push && S.push + " pushed", S.go && S.go + " let go", S.cap && S.cap + " captured"].filter(Boolean).join(" · ") + ' The rest can wait.</div><a class="gv-next" href="#tonight">Tonight ›</a><div class="gv-off">📵 Phone off at 21:00.</div><button type="button" class="gv-peek" id="gv-peek2">Back</button>';
+  dn.hidden = false; $("gv-peek2").onclick = () => { dn.hidden = true; }; });
+
 /* ---------- Home ---------- */
 const home = () => get("meta","home") || {};
 function xpNow(){ const pending = all("wins").filter(w => !w.synced).reduce((a,w) => a + (Number(w.xp)||0), 0); return (Number(home().xp)||0) + pending; }
@@ -167,6 +246,7 @@ const HAB_DEF = [{id:"phone21",t:"Phone off 21:00",em:"📵"},{id:"stop18",t:"St
 const habits = () => { const m = get("meta","habits"); return m && Array.isArray(m.items) ? m.items : HAB_DEF; };
 let habEdit = null;
 function renderHome(){
+  { const L = gvLoops(), wk = L.filter(l => l.late || l.soon).length, lt = L.filter(l => l.late).length; $("home-gravity").innerHTML = '<div class="lab"><span>🌌 Gravity</span><span>open at 20:00</span></div><div class="focus-s">' + (wk ? wk + (wk === 1 ? " thing" : " things") + " falling in this week" : "Nothing falling in this week") + '</div><div class="small">' + (lt ? lt + " late · " : "") + 'land it, push it, or let it go</div>'; }
   const h = home(), xp = xpNow(), {levels, cur, nxt} = levelInfo(xp), top = levels[levels.length-1] || {xp:1000};
   $("home-date").textContent = dayNow().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
   $("home-xp").textContent = Math.round(xp);
@@ -1038,7 +1118,7 @@ $("admin-form").addEventListener("submit", e => { e.preventDefault(); const t = 
 
 /* ---------- Render ---------- */
 let raf = 0;
-const R = {home:renderHome, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin};
+const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin};
 /* Every fold says what it does (30 Nov 2026, his note: "easier to toggle and KNOW what im toggling, the text on those are always small"). Strips the old ▾ and adds a Show/Hide pill via CSS. */
 function tidyToggles(){ document.querySelectorAll("details > summary:not(.tg)").forEach(sm => { sm.classList.add("tg"); sm.querySelectorAll("span").forEach(sp => { if (/^\s*[▾▴]\s*$/.test(sp.textContent)) sp.remove(); }); sm.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[▾▴]\s*$/, ""); }); }); }
 function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { (R[route] || renderHome)(); tidyToggles(); }); }
