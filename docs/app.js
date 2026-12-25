@@ -280,6 +280,7 @@ function renderHome(){
     '<div class="lab"><span>Daily · ' + hb.filter(x => hd.includes(x.id)).length + ' of ' + hb.length + ' today</span><button class="link" id="home-editHabs">Edit</button></div><div class="habs">' +
     hb.map(x => { const on = hd.includes(x.id), n = wkIsos.filter(d => ((get("daily", d) || {}).done || []).includes(x.id)).length;
       return '<button class="hab' + (on ? " on" : "") + '" data-hab="' + esc(x.id) + '" aria-pressed="' + on + '"><span class="hc">' + esc(x.em || "•") + '</span><span class="hn">' + esc(x.t) + '</span><span class="hw">' + n + ' of ' + wkIsos.length + '</span></button>'; }).join("") + '</div>';
+  renderOfftime();
   // Quests (only this week's; stale ones hide until Saturday)
   const q = questsNow(), qd = get("quests", mon) || {}, qdone = qd.done || [];
   const fresh = q && q.week && q.week >= localIso(new Date(new Date(mon+"T12:00:00").getTime() - 6*86400000));
@@ -1117,6 +1118,39 @@ $("admin-form").addEventListener("submit", e => { e.preventDefault(); const t = 
   toast($("admin-toast"), "Added.", () => del("admin", id)); });
 
 /* ---------- Render ---------- */
+/* ---------- Offline time (25 Dec 2026, his ask: hours offline on Home, with a weekly goal) ----------
+   offtime/<id>: one doc per stretch {min, date, at, wid}. meta/offtime: {goalH, start} (start = the running stretch). */
+const otCfg = () => get("meta","offtime") || {}, otGoal = () => Number(otCfg().goalH) || 5;
+const otTxt = m => { m = Math.round(m); const h = Math.floor(m/60), r = m % 60; return h ? h + "h" + (r ? pad(r) : "") : r + " min"; };
+const otWeek = () => { const mon = mondayIso(); return all("offtime").filter(x => String(x.date) >= mon); };
+const otSum = () => otWeek().reduce((a,x) => a + (Number(x.min)||0), 0);
+function otSync(el){ xpTick("offgoal-" + mondayIso(), otSum() >= otGoal()*60, {key:"offgoal", label:"Offline goal hit · " + otGoal() + "h", xp:20}, el); }
+function otLog(min, date, el){ min = Math.round(min); const xp = Math.max(1, Math.round(min/6));
+  const wid = add("wins", {key:"offtime", label:"Offline · " + otTxt(min), xp, date, at:nowIso(), synced:false}); pop(xp, el);
+  const id = add("offtime", {min, date, at:nowIso(), wid}); otSync(null);
+  toast($("home-otToast"), otTxt(min) + " offline logged. +" + xp + ".", () => { del("offtime", id); const w = get("wins", wid); if (w && !w.synced) del("wins", wid); otSync(null); }); }
+function renderOfftime(){
+  const sum = otSum(), goal = otGoal(), pct = Math.min(100, Math.round(sum/(goal*60)*100)), st = otCfg().start, left = goal*60 - sum;
+  const days = weekDays().map(localIso), by = days.map(d => otWeek().filter(x => x.date === d).reduce((a,x) => a + (Number(x.min)||0), 0));
+  $("home-offtime").innerHTML = '<div class="lab"><span>📵 Offline this week</span><button class="link" id="ot-goal">Goal ' + goal + 'h</button></div>' +
+    '<div class="othead"><b class="otn">' + (sum ? otTxt(sum) : "0h") + '</b><span class="small">' + (left > 0 ? otTxt(left) + " to go" : "Goal hit ✓") + '</span></div>' +
+    '<div class="bar otbar"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="otdays">' + days.map((d,i) => '<span class="' + (by[i] ? "on" : "") + (d === todayIso() ? " today" : "") + '">' + "MTWTFSS"[i] + '<small>' + (by[i] ? otTxt(by[i]) : "·") + '</small></span>').join("") + '</div>' +
+    (st ? '<button class="btn solid otgo" id="ot-stop">I\'m back · offline since ' + new Date(st).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}) + '</button><button class="link otcancel" id="ot-cancel">Cancel this one</button>'
+        : '<button class="btn solid otgo" id="ot-start">Go offline now</button><div class="chips otadd"><button class="chip" data-ot="30">+30 min</button><button class="chip" data-ot="60">+1h</button><button class="chip" data-ot="120">+2h</button></div>');
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-ot]"); if (c){ otLog(Number(c.dataset.ot), todayIso(), c); return; }
+  if (e.target.closest("#ot-start")){ update("meta","offtime",{start:nowIso()}); $("home-otToast").textContent = "Started. Put the phone away, tap when you're back."; return; }
+  if (e.target.closest("#ot-cancel")){ update("meta","offtime",{start:""}); $("home-otToast").textContent = "Cancelled, nothing logged."; return; }
+  const b = e.target.closest("#ot-stop"); if (b){ const st = otCfg().start; if (!st) return; let min = (Date.now() - new Date(st))/60000;
+    // Forgot to stop it: past 12 hours, ask instead of guessing.
+    if (min > 720){ const v = prompt("That ran for " + otTxt(min) + ". How many hours were you really offline?", ""); if (v === null) return; const h = Number(String(v).replace(",", ".")); if (!(h > 0) || h*60 > min){ $("home-otToast").textContent = "Type the hours as a number, like 3 or 2.5."; return; } min = h*60; }
+    const day = localIso(new Date(new Date(st).getTime() - DAY_START_H*3600000)); update("meta","offtime",{start:""});
+    if (min < 1){ $("home-otToast").textContent = "Under a minute, not logged."; return; } otLog(min, day, b); return; }
+  if (e.target.closest("#ot-goal")){ const v = prompt("Hours offline a week", otGoal()); if (v === null) return; const h = Number(String(v).replace(",", ".")); if (h > 0 && h <= 100){ update("meta","offtime",{goalH:h}); otSync(null); } }
+});
+
 let raf = 0;
 const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin};
 /* Every fold says what it does (30 Nov 2026, his note: "easier to toggle and KNOW what im toggling, the text on those are always small"). Strips the old ▾ and adds a Show/Hide pill via CSS. */

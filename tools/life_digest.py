@@ -14,7 +14,7 @@ import sys
 
 from lifeos import conn
 
-COLS = ["tonight", "thoughts", "wins", "wake", "fuel", "weights", "sets", "daily"]
+COLS = ["tonight", "thoughts", "wins", "wake", "fuel", "weights", "sets", "daily", "offtime"]
 
 
 def main(argv):
@@ -71,6 +71,10 @@ def main(argv):
                 extra.append("daily " + ", ".join(h["done"]))
         for s in day["sets"]:
             extra.append("gym " + str(s.get("session", "")))
+        off = sum(int(o.get("min") or 0) for o in day["offtime"])
+        if off:
+            extra.append("offline %dh%02d" % (off // 60, off % 60))
+            tot["offline minutes"] += off
         for wt in day["weights"]:
             extra.append("weight %s kg" % wt.get("kg"))
         if extra or xp:

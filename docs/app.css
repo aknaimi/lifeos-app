@@ -603,3 +603,12 @@ summary.tg>span:first-child{flex:1 1 auto}
 .gv-dh{font-family:var(--serif);font-size:34px}
 .gv-off{color:#c8ffe2;font-size:13px;margin-top:6px}
 .gv-peek{margin-top:18px;background:none;border:1px solid rgba(255,255,255,.18);color:var(--muted);border-radius:20px;padding:7px 14px;font:inherit;font-size:12px}
+
+/* Offline time on Home (25 Dec 2026) */
+.othead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.otn{font-family:var(--serif);font-weight:400;font-size:46px;line-height:1;font-variant-numeric:tabular-nums}
+.otbar{height:6px;border-radius:3px;margin-top:12px}
+.otdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 14px;text-align:center;font-size:12px;color:var(--muted)}
+.otdays small{display:block;font-size:11px;margin-top:2px;white-space:nowrap}
+.otdays .on{color:var(--glow)}.otdays .today{font-weight:600;color:var(--fg)}.otdays .today.on{color:var(--glow)}
+.otgo{width:100%}.otadd{margin-top:10px}.otadd .chip{flex:1}.otcancel{display:block;margin:10px auto 0}
