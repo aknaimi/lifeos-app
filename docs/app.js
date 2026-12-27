@@ -78,8 +78,8 @@ function live(){
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ["home","gravity","tonight","body","money","think","people","wish","admin"];
-const TAB_OF = {tonight:"home", gravity:"home", wish:"people"};
+const VIEWS = ["home","gravity","tonight","body","money","think","people","wish","admin","wins","pie"];
+const TAB_OF = {tonight:"home", gravity:"home", wish:"people", wins:"home", pie:"home"};
 let route = "home";
 function show(){
   let k = (location.hash || "#home").slice(1); if (k === "gifts") k = "people";
@@ -246,6 +246,7 @@ const HAB_DEF = [{id:"phone21",t:"Phone off 21:00",em:"📵"},{id:"stop18",t:"St
 const habits = () => { const m = get("meta","habits"); return m && Array.isArray(m.items) ? m.items : HAB_DEF; };
 let habEdit = null;
 function renderHome(){
+  renderFront();
   { const L = gvLoops(), wk = L.filter(l => l.late || l.soon).length, lt = L.filter(l => l.late).length; $("home-gravity").innerHTML = '<div class="lab"><span>🌌 Gravity</span><span>open at 20:00</span></div><div class="focus-s">' + (wk ? wk + (wk === 1 ? " thing" : " things") + " falling in this week" : "Nothing falling in this week") + '</div><div class="small">' + (lt ? lt + " late · " : "") + 'land it, push it, or let it go</div>'; }
   const h = home(), xp = xpNow(), {levels, cur, nxt} = levelInfo(xp), top = levels[levels.length-1] || {xp:1000};
   $("home-date").textContent = dayNow().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
@@ -262,10 +263,6 @@ function renderHome(){
   const earned = (h.badges || []).filter(x => x.earned).length;
   $("home-bonus").innerHTML = (h.boss ? '<span class="bchip"><b>Boss</b> ' + esc(h.boss.name) + (h.boss.status === "won" ? " ✓" : "") + '</span>' : "") + '<span class="bchip"><b>' + earned + '</b> badges</span>';
 
-  // Tonight card
-  const td = tonightDoc(), wn = (td.wins||[]).filter(Boolean).length, gn = (td.grateful||[]).filter(Boolean).length, tdx = td.xp != null ? td.xp : 2*Math.min(wn+gn+(td.be||[]).filter(Boolean).length, 15), done = tonightDays();
-  const dayN = done.includes(todayIso()) ? done.length : done.length + 1;
-  $("home-tonight").innerHTML = '<div class="lab"><span>Tonight' + (new Date().getHours() < 18 ? " · from 18:00" : "") + '</span><span>day ' + Math.min(dayN,30) + ' of 30</span></div><div class="focus-s">' + (td.done ? "Saved tonight · +" + tdx : "Today's wins, no matter how small") + '</div><div class="small">' + (td.done ? wn + ' wins · ' + gn + ' grateful · tap to add' : '5 wins · 5 grateful · +2 a line')  + '</div>';
   renderWrapBanner();
 
   // Question of the week on Home
@@ -420,7 +417,7 @@ function brPick(){ const c = brCfg(), bw = brWeek();
   $("br-week").innerHTML = bw.started ? "This week: <b>" + mmss(bw.target) + "</b> a morning · " + bw.days + " of 5 mornings" + (bw.last ? (bw.last.passed ? " · up 10% from last week" : " · holding, last week was " + bw.last.days + " of 5") : "") : "Starts Mon 30 Nov at 3 minutes a morning. 5 mornings in a week, and it goes up 10%.";
   $("br-pats").innerHTML = Object.entries(BR_PAT).map(([k,v]) => '<button class="chip' + (c.p === k ? " on" : "") + '" data-brp="' + k + '"><b>' + v.n + '</b><span class="small"> ' + v.d + '</span></button>').join("");
   $("br-mins").innerHTML = '<button class="chip' + (c.m === "wk" ? " on" : "") + '" data-brm="wk">This week · ' + mmss(bw.target) + '</button>' + [5,10].map(m => '<button class="chip' + (c.m === m ? " on" : "") + '" data-brm="' + m + '">' + m + ' min</button>').join("") + '<button class="chip' + (c.snd ? " on" : "") + '" data-brs="1">' + (c.snd ? "🔊 Sound on" : "🔇 Sound off") + '</button>';
-  $("br-setup").hidden = false; $("br-run").hidden = true; $("br-word").textContent = "Ready"; $("br-left").textContent = ""; $("br-orb").style.transitionDuration = "0s"; $("br-orb").classList.remove("big"); }
+  $("br-setup").hidden = false; $("br-after").hidden = true; $("br-run").hidden = true; $("br-word").textContent = "Ready"; $("br-left").textContent = ""; $("br-orb").style.transitionDuration = "0s"; $("br-orb").classList.remove("big"); }
 function brOpen(){ brPick(); $("bsheet").hidden = false; }
 async function brGo(){ const c = brCfg(), pat = BR_PAT[c.p].ph, mins = c.m === "wk" ? brWeek().target : Number(c.m) || 3; $("br-setup").hidden = true; $("br-run").hidden = false;
   if (c.snd){ try { if (navigator.audioSession) navigator.audioSession.type = "playback"; brAC = brAC || new (window.AudioContext || window.webkitAudioContext)(); brAC.resume(); } catch(e){ brAC = null; } }
@@ -437,7 +434,11 @@ function brDone(full){ const mins = Math.round((Date.now() - brStart)/6000)/10; 
     cur.done = done; cur.breath = Math.round(((cur.breath || 0) + mins)*10)/10; set("daily", d, cur); xpTick("hab-breath-" + d, true, {key:"habit", label:"Breathwork", xp:5}, null); }
   $("br-word").textContent = mins >= 1 ? (full ? "Done. " : "Stopped. ") + Math.round(mins) + " min" : "Stopped"; $("br-left").textContent = mins >= 1 ? "Breathwork ticked for today" : "Under a minute, nothing logged";
   $("br-orb").style.transitionDuration = "1.5s"; $("br-orb").classList.remove("big"); $("br-run").hidden = true;
+  if (mins >= 1){ $("br-came").value = ""; $("br-after").hidden = false; return; }
   setTimeout(() => { if (!brT) { $("br-setup").hidden = false; } }, 2500); }
+/* Breathe, then write (27 Dec 2026, his reel: the talk with yourself goes on, on paper) */
+$("br-skip").addEventListener("click", () => { $("bsheet").hidden = true; });
+$("br-keep").addEventListener("click", () => { const v = $("br-came").value.trim(); if (v) capture("After breathing: " + v, $("drop-toast")); $("bsheet").hidden = true; });
 $("bsheet").addEventListener("click", e => {
   const pp = e.target.closest("[data-brp]"), mm = e.target.closest("[data-brm]");
   if (pp){ ls("lifeos-breath", Object.assign(brCfg(), {p:pp.dataset.brp})); brPick(); return; }
@@ -919,7 +920,7 @@ function renderThink(){
   const mine = thoughts.filter(x => x.t).sort((a,b) => String(b.at).localeCompare(String(a.at))), waiting = new Set(queue.filter(q => q.col === "thoughts").map(q => q.id));
   $("think-kept").textContent = mine.length ? mine.length + " kept" : "";
   $("think-receipt").innerHTML = mine.slice(0,3).map(x => { const w = waiting.has(x.id);
-    return '<div class="rcpt' + (x.id === justSaved ? " new" : "") + '"><span class="st ' + (w ? "wait" : "ok") + '">' + (w ? "On this phone · sends when online" : "✓ Safe") + '</span><p>' + esc(x.t) + '</p><span class="small">' + esc(fmt(x.at)) + ' · ' + (x.thread && x.thread !== "mood" ? "in " + esc(tTitle0(x.thread)) : "Claude files it Wednesday or Friday") + '</span></div>'; }).join("") +
+    return '<div class="rcpt' + (x.id === justSaved ? " new" : "") + '"><span class="st ' + (w ? "wait" : "ok") + '">' + (w ? "On this phone · sends when online" : "✓ Safe") + '</span><p>' + linkT(x.t) + '</p>' + fileHtml(x) + '<span class="small">' + esc(fmt(x.at)) + ' · ' + (x.thread && x.thread !== "mood" ? "in " + esc(tTitle0(x.thread)) : "Claude files it Wednesday or Friday") + '</span></div>'; }).join("") +
     (mine.length > 3 ? '<div class="small" style="margin-top:8px">All ' + mine.length + ' notes live in your web below. Nothing is ever deleted.</div>' : "");
   // Loose notes: link by tapping a theme chip
   const tTitle = id => (threads.find(t => t.id === id) || {}).title || id;
@@ -1060,7 +1061,7 @@ function renderShop(){
   const shop = all("shop").sort((a,b) => (a.done - b.done) || String(a.at).localeCompare(String(b.at))), left = shop.filter(x => !x.done).length;
   const onList = new Set(shop.filter(x => !x.done).map(x => x.t.toLowerCase())), usual = ((get("meta","shopUsual") || {}).items || []).filter(t => !onList.has(t.toLowerCase())).slice(0,12);
   $("shop-lab").textContent = "Shopping list" + (left ? " · " + left + " to get" : "");
-  $("shop-list").innerHTML = shop.map(x => '<div class="shoprow' + (x.done ? " done" : "") + '"><button class="shopt" data-shop="' + esc(x.id) + '" aria-pressed="' + !!x.done + '"><span class="sc">' + (x.done ? "✓" : "") + '</span><span>' + esc(x.t) + '</span></button><button class="x" data-shopdel="' + esc(x.id) + '" aria-label="Remove ' + esc(x.t) + '">×</button></div>').join("");
+  $("shop-list").innerHTML = shop.map(x => '<div class="shoprow' + (x.done ? " done" : "") + '"><button class="shopt" data-shop="' + esc(x.id) + '" aria-pressed="' + !!x.done + '"><span class="sc">' + (x.done ? "✓" : "") + '</span><span>' + esc(x.t) + fileHtml(x) + '</span></button><button class="x" data-shopdel="' + esc(x.id) + '" aria-label="Remove ' + esc(x.t) + '">×</button></div>').join("");
   $("shop-usual").innerHTML = usual.length ? '<div class="small" style="margin:10px 0 6px">Again?</div><div class="chips">' + usual.map(t => '<button class="chip sm" data-shopadd="' + esc(t) + '">+ ' + esc(t) + '</button>').join("") + '</div>' : "";
 }
 // Admin, grouped (27 Nov 2026, his ask: "group it by stuff and a list I can toggle", urgent = due in under 7 days)
@@ -1087,7 +1088,7 @@ function renderAdmin(){
   const live = steps.filter(s => s.state !== "done"), rank = {you:0, due:0, wait:1, park:2};
   const when = s => { const d = adminDue(s); if (!d) return s.date || ""; const n = daysTo(d); return n < 0 ? (-n === 1 ? "1 day late" : -n + " days late") : n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days"; };
   const row = s => { const d = adminDue(s), late = d && daysTo(d) < 0;
-    return '<div class="step' + (s.state === "done" ? " done" : "") + (s.state === "park" ? " parked" : "") + '"><button class="tick' + (s.state === "done" ? " on" : "") + '" data-tick="' + esc(s.id) + '" aria-label="' + (s.state === "done" ? "Mark not done: " : "Mark done: ") + esc(s.t) + '">' + (s.state === "done" ? "✓" : "") + '</button><span class="t"><b style="font-weight:500" data-aedit="' + esc(s.id) + '">' + esc(s.t) + '</b><span>' + (s.state === "done" ? esc(s.date || "") : '<em class="' + (late ? "late" : "") + '">' + esc(when(s)) + '</em>' + (s.every ? " · " + everyTxt(s.every) : "") + (s.state === "wait" ? " · waiting" : s.state === "park" ? " · parked" : "")) + '</span></span><button class="x" data-adel="' + esc(s.id) + '" aria-label="Delete ' + esc(s.t) + '">×</button></div>'; };
+    return '<div class="step' + (s.state === "done" ? " done" : "") + (s.state === "park" ? " parked" : "") + '"><button class="tick' + (s.state === "done" ? " on" : "") + '" data-tick="' + esc(s.id) + '" aria-label="' + (s.state === "done" ? "Mark not done: " : "Mark done: ") + esc(s.t) + '">' + (s.state === "done" ? "✓" : "") + '</button><span class="t"><b style="font-weight:500" data-aedit="' + esc(s.id) + '">' + linkT(s.t) + '</b>' + fileHtml(s) + '<span>' + (s.state === "done" ? esc(s.date || "") : '<em class="' + (late ? "late" : "") + '">' + esc(when(s)) + '</em>' + (s.every ? " · " + everyTxt(s.every) : "") + (s.state === "wait" ? " · waiting" : s.state === "park" ? " · parked" : "")) + '</span></span><button class="x" data-adel="' + esc(s.id) + '" aria-label="Delete ' + esc(s.t) + '">×</button></div>'; };
   // Urgent: on you or waiting, due in under 7 days or late
   const urgent = live.filter(s => s.state !== "park" && adminDue(s) && daysTo(adminDue(s)) < 7).sort((a,b) => adminDue(a).localeCompare(adminDue(b)));
   const uIds = new Set(urgent.map(s => s.id));
@@ -1108,7 +1109,7 @@ document.addEventListener("click", e => {
   const wid = "admin-" + t.dataset.tick;
   if (s.state === "done"){ update("admin", t.dataset.tick, {state:s.prev || "you", tickedByYou:false}); if (get("wins", wid)) del("wins", wid); }
   else { update("admin", t.dataset.tick, {prev:s.state, state:"done", tickedByYou:true, doneAt:todayIso()}); set("wins", wid, {key:"admin", label:"Admin · " + s.t, xp:10, date:todayIso(), at:nowIso(), synced:false}); pop(10, t); } });
-document.addEventListener("click", e => { const a = e.target.closest("[data-aedit]"); if (!a || a.querySelector("input")) return; const id = a.dataset.aedit, s = get("admin", id); if (!s) return;
+document.addEventListener("click", e => { const a = e.target.closest("[data-aedit]"); if (!a || a.querySelector("input") || e.target.closest("a")) return; const id = a.dataset.aedit, s = get("admin", id); if (!s) return;
   a.innerHTML = '<input class="field" value="' + esc(s.t) + '" style="padding:6px 10px">'; const i = a.querySelector("input"); i.focus(); i.select();
   const done = () => { const v = i.value.trim(); if (v && v !== s.t) update("admin", id, {t:v}); else render(); };
   i.addEventListener("blur", done); i.addEventListener("keydown", ev => { if (ev.key === "Enter") i.blur(); if (ev.key === "Escape"){ i.value = s.t; i.blur(); } }); });
@@ -1151,11 +1152,101 @@ document.addEventListener("click", e => {
   if (e.target.closest("#ot-goal")){ const v = prompt("Hours offline a week", otGoal()); if (v === null) return; const h = Number(String(v).replace(",", ".")); if (h > 0 && h <= 100){ update("meta","offtime",{goalH:h}); otSync(null); } }
 });
 
+/* ---------- Front of Home (27 Dec 2026, his ask: "crazy easy to go in and use every day") ----------
+   One short screen: his own line, A B Z, one box for anything, today, four tiles. All the rest sits in one fold.
+   meta/abz {z,a,b,done}. Photos and voice notes go to the private `drops` bucket; docs hold {file, ft}. */
+const linkT = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => { let n = u; try{ n = new URL(u.replace(/&amp;/g,"&")).hostname.replace(/^www\./,""); }catch(e){} return '<a href="' + u + '" target="_blank" rel="noopener" class="dlink">' + esc(n) + ' ↗</a>'; });
+const fileHtml = d => !d.file ? "" : d.ft === "aud" ? '<audio controls preload="none" class="daud" data-file="' + esc(d.file) + '"></audio>' : '<img class="dimg" alt="" data-file="' + esc(d.file) + '">';
+const signed = {};
+function hydrateFiles(){ document.querySelectorAll("[data-file]").forEach(async el => { const p = el.dataset.file; if (el.src || !p) return;
+  if (p.startsWith("data:")){ el.src = p; return; } if (!sb) return;
+  const c = signed[p]; if (c && c.until > Date.now()){ el.src = c.u; return; }
+  try{ const r = await sb.storage.from("drops").createSignedUrl(p, 3600); if (r.data){ signed[p] = {u:r.data.signedUrl, until:Date.now() + 3000000}; el.src = r.data.signedUrl; } }catch(e){} }); }
+const DK = [["todo","To do"],["note","Note"],["win","Win"],["buy","Buy"]];
+let dropKind = "todo", dropBlob = null, dropFt = "", dropUrl = "", rec = null, lineI = Math.floor(Math.random()*997), dropBusy = false;
+const abz = () => get("meta","abz") || {};
+function renderFront(){
+  $("drop-kinds").innerHTML = DK.map(([k,n]) => '<button type="button" class="dk' + (k === dropKind ? " on" : "") + '" data-dk="' + k + '" aria-pressed="' + (k === dropKind) + '">' + n + '</button>').join("");
+  // His own "who I want to be" lines from Tonight, a different one each time he opens the app.
+  const seen = new Set(), lines = all("tonight").flatMap(t => (t.be || []).filter(x => x && x.trim().length > 7).map(x => ({x:x.trim(), d:t.id}))).filter(o => { const k = o.x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const ln = lines.length ? lines[lineI % lines.length] : null; $("home-line").hidden = !ln; if (ln) $("home-line").innerHTML = esc(ln.x) + '<span class="small">You wrote this on ' + esc(fmt(ln.d)) + '</span>';
+  const z = abz(), did = z.done === todayIso();
+  $("home-abz").innerHTML = z.b || z.z ? '<span class="abzz"><i>Z</i><span>' + esc(z.z || "Set where you're going") + '</span></span><span class="abzb' + (did ? " done" : "") + '"><span><small>B · the only thing to do next</small>' + esc(z.b || "Set the next step") + '</span><span class="c" data-bdone="1" role="checkbox" aria-checked="' + did + '" aria-label="Step done">' + (did ? "✓" : "") + '</span></span>' : '<span class="abzz"><i>Z</i><span>Tap to set A, B, Z</span></span>';
+  // Today: late first, three at most
+  const live = all("admin").filter(s => s.state !== "done" && s.state !== "park" && s.state !== "wait"), dated = live.filter(s => adminDue(s) && daysTo(adminDue(s)) < 7).sort((a,b) => Math.abs(daysTo(adminDue(a))) - Math.abs(daysTo(adminDue(b))));  // closest to today first, old late ones wait in To do
+  const fresh = live.filter(s => !adminDue(s) && s.src === "drop").sort((a,b) => String(b.at||"").localeCompare(String(a.at||""))), L = fresh.concat(dated).slice(0,3), n = live.length;
+  $("home-today").innerHTML = '<div class="lab"><span>To do</span><a href="#admin">' + (n > L.length ? "All " + n + " ›" : "Open ›") + '</a></div>' + (L.length ? L.map(s => { const d = adminDue(s), k = d ? daysTo(d) : null; return '<div class="step"><button class="tick" data-tick="' + esc(s.id) + '" aria-label="Mark done: ' + esc(s.t) + '"></button><span class="t"><b style="font-weight:500">' + linkT(s.t) + '</b>' + fileHtml(s) + (k == null ? "" : '<span>' + (k < 0 ? '<em class="late">' + (-k) + (k === -1 ? " day late" : " days late") + '</em>' : k === 0 ? "today" : k === 1 ? "tomorrow" : "in " + k + " days") + '</span>') + '</span></div>'; }).join("") : '<div class="small">Nothing due this week.</div>');
+  // Four tiles
+  const td = tonightDoc(), br = ((get("daily", todayIso()) || {}).breath || 0) >= 1, sc = scraps(), pie = pies(), lp = pie[0], low = lp ? pieLow(lp) : null, off = otSum(), run = otCfg().start;
+  const four = [
+    '<button class="tile3' + (br ? " ok" : "") + '" id="home-breathe2"><div class="hd"><span>Morning</span><span>' + (br ? "✓" : "›") + '</span></div><div><div class="n">Breathe</div><div class="small">' + (br ? "done today" : mmss(brWeek().target) + ", then one line") + '</div></div></button>',
+    '<a class="tile3 eve' + (td.done ? " ok" : "") + '" href="#tonight"><div class="hd"><span>Evening</span><span>' + (td.done ? "✓" : "›") + '</span></div><div><div class="n">Tonight</div><div class="small">' + (td.done ? "saved" : "wins, thanks, who I'll be") + '</div></div></a>',
+    '<a class="tile3" href="#wins"><div class="hd"><span>Wins</span><span>›</span></div><div><div class="n">' + sc.length + '</div><div class="small clip">' + esc(sc[0] ? sc[0].t : "your scrapbook") + '</div></div></a>',
+    '<a class="tile3" href="#pie"><div class="hd"><span>Pie of life</span><span>›</span></div><div><div class="n">' + (lp ? pieAvg(lp) : "Score it") + '</div><div class="small">' + (low ? "thinnest: " + esc(low[1].toLowerCase()) : "one minute") + '</div></div></a>'];
+  if (new Date().getHours() >= 18 || new Date().getHours() < DAY_START_H) four.unshift(four.splice(1,1)[0]);  // evening: Tonight first
+  $("home-day").innerHTML = four.slice(0,2).join(""); $("home-four").innerHTML = four.slice(2).join("") + '<button class="offrow" id="home-offgo"><span>📵 Offline this week</span><b>' + (run ? "running now" : (off ? otTxt(off) : "0h") + " of " + otGoal() + "h") + ' ›</b></button>';
+}
+document.addEventListener("click", e => {
+  const k = e.target.closest("[data-dk]"); if (k){ dropKind = k.dataset.dk; renderFront(); $("drop-t").placeholder = {todo:"Drop anything", note:"What's on your mind?", win:"What went well?", buy:"What to buy, commas for several"}[dropKind]; $("drop-t").focus(); return; }
+  if (e.target.closest("[data-bdone]")){ const on = abz().done !== todayIso(); update("meta","abz",{done:on ? todayIso() : ""}); xpTick("abz-" + todayIso(), on, {key:"abz", label:"B done · " + String(abz().b || "").slice(0,40), xp:10}, e.target); return; }
+  if (e.target.closest("#home-abz")){ const z = abz(); ["z","a","b"].forEach(x => { $("z-" + x).value = z[x] || ""; }); $("zsheet").hidden = false; return; }
+  if (e.target.closest("#home-breathe2")){ brOpen(); return; }
+  if (e.target.closest("#home-offgo")){ $("home-moreWrap").open = true; setTimeout(() => $("home-offtime").scrollIntoView({behavior:"smooth", block:"center"}), 60); return; }
+  if (e.target.closest("#drop-x")){ dropClear(); return; }
+});
+$("zsheet-close").addEventListener("click", () => { $("zsheet").hidden = true; });
+$("zsheet").addEventListener("click", e => { if (e.target.id === "zsheet") $("zsheet").hidden = true; });
+$("zsheet-save").addEventListener("click", () => { const old = abz(), b = $("z-b").value.trim(); update("meta","abz",{z:$("z-z").value.trim(), a:$("z-a").value.trim(), b, done:b === old.b ? (old.done || "") : "", at:nowIso(), past:b !== old.b && old.b ? [{b:old.b, at:old.at || ""}].concat(old.past || []).slice(0,60) : (old.past || [])}); $("zsheet").hidden = true; });
+function dropClear(){ if (dropUrl) URL.revokeObjectURL(dropUrl); dropBlob = null; dropFt = ""; dropUrl = ""; $("drop-img").value = ""; $("drop-prev").hidden = true; $("drop-prev").innerHTML = ""; }
+function dropShow(){ dropUrl = URL.createObjectURL(dropBlob); $("drop-prev").hidden = false; $("drop-prev").innerHTML = (dropFt === "aud" ? '<audio controls src="' + dropUrl + '"></audio>' : '<img alt="" src="' + dropUrl + '">') + '<button type="button" class="x" id="drop-x" aria-label="Remove">×</button>'; }
+async function shrink(f){ const url = URL.createObjectURL(f); try{ const im = await new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const s = Math.min(1, 1280/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width*s); cv.height = Math.round(im.height*s); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return await new Promise((ok,no) => cv.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", .8)); } finally { URL.revokeObjectURL(url); } }
+$("drop-img").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try{ const b = await shrink(f); dropClear(); dropBlob = b; dropFt = "img"; dropShow(); }catch(err){ $("drop-toast").textContent = "Couldn't read that photo."; } });
+$("drop-mic").addEventListener("click", async () => { if (rec){ rec.stop(); return; }
+  try{ const st = await navigator.mediaDevices.getUserMedia({audio:true}), parts = []; rec = new MediaRecorder(st); rec.ondataavailable = ev => parts.push(ev.data);
+    rec.onstop = () => { st.getTracks().forEach(t => t.stop()); const type = rec.mimeType || "audio/mp4"; rec = null; $("drop-mic").classList.remove("live"); $("drop-toast").textContent = ""; dropClear(); dropBlob = new Blob(parts, {type}); dropFt = "aud"; dropShow(); };
+    rec.start(); $("drop-mic").classList.add("live"); $("drop-toast").textContent = "Recording. Tap the mic to stop.";
+  }catch(err){ rec = null; $("drop-toast").textContent = "The mic is off for this app. The keyboard mic works too."; } });
+async function dropUpload(){ if (!dropBlob) return ""; if (!sb) return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(dropBlob); });
+  const ext = dropFt === "img" ? "jpg" : /webm/.test(dropBlob.type) ? "webm" : "m4a", p = todayIso() + "/" + rid() + "." + ext, r = await sb.storage.from("drops").upload(p, dropBlob, {contentType:dropBlob.type || "application/octet-stream"}); if (r.error) throw r.error; return p; }
+$("drop-form").addEventListener("submit", async e => { e.preventDefault(); if (dropBusy) return; if (rec){ rec.stop(); return; } let t = $("drop-t").value.trim(); if (!t && !dropBlob) return;
+  const kind = dropKind, ft = dropFt, T = $("drop-toast"); let file = ""; dropBusy = true;
+  try{ if (dropBlob){ T.textContent = "Saving…"; file = await dropUpload(); } }catch(err){ dropBusy = false; T.textContent = "No signal for the file. It's still here, tap send again."; return; }
+  dropBusy = false; const x = file ? {file, ft} : {}, name = t || (ft === "aud" ? "Voice note" : "Photo"); $("drop-t").value = ""; dropClear();
+  if (kind === "todo"){ const id = add("admin", Object.assign({t:name, w:"Dropped on Home", state:"you", order:-Date.now()/1e9, date:"", due:"", g:"Other", src:"drop", at:nowIso()}, x)); toast(T, "On your list.", () => del("admin", id)); }
+  else if (kind === "note"){ const id = add("thoughts", Object.assign({t:name, at:nowIso(), date:todayIso(), thread:"", src:"app"}, x)); toast(T, "Kept in Think.", () => del("thoughts", id)); }
+  else if (kind === "win"){ const id = add("scraps", Object.assign({t:name, date:todayIso(), at:nowIso()}, x)); xpTick("scrap-" + id, true, {key:"scrap", label:"Win · " + name.slice(0,40), xp:5}, $("drop-form")); toast(T, "In your scrapbook. +5", () => { del("scraps", id); xpTick("scrap-" + id, false, {}, null); }); }
+  else { const ids = (file ? [name] : name.split(",").map(s => s.trim()).filter(Boolean)).filter(s => !shopHas(s)).map(s => add("shop", Object.assign({t:s, done:false, at:nowIso()}, x))); toast(T, "On the shopping list.", () => ids.forEach(i => del("shop", i))); } });
+
+/* ---------- Wins scrapbook ---------- */
+// Cookie jar entries carry loose dates ("29 Nov", "Oct", "since Oct"); all of them are from the 2026 season or later.
+function cookieIso(x){ if (x.at) return localIso(new Date(x.at)); const m = String(x.d || "").toLowerCase().match(/(\d{1,2})?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); return m ? "2026-" + pad(MON3.indexOf(m[2]) + 1) + "-" + pad(Number(m[1]) || 1) : "2026-10-01"; }
+function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a}))).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
+let scMonth = "";
+function renderWins(){ const S = scraps(), ms = [...new Set(S.map(x => x.date.slice(0,7)))]; if (!ms.includes(scMonth)) scMonth = ms[0] || ""; const L = S.filter(x => x.date.slice(0,7) === scMonth);
+  $("sc-count").textContent = S.length + " kept"; const mn = m => MONTHS[Number(m.slice(5)) - 1];
+  $("sc-months").innerHTML = ms.map(m => '<button class="chip' + (m === scMonth ? " on" : "") + '" data-scm="' + m + '">' + mn(m) + '<span>' + S.filter(x => x.date.slice(0,7) === m).length + '</span></button>').join("");
+  $("sc-page").innerHTML = L.length ? '<section class="scpage"><h2>' + mn(scMonth) + '</h2><div class="scgrid">' + L.map((x,i) => '<article class="scrap s' + (i % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + (x.own ? '<button class="x" data-scx="' + esc(x.id) + '" aria-label="Remove ' + esc(x.t) + '">×</button>' : "") + '</small></article>').join("") + '</div></section><div class="toast" id="sc-toast" aria-live="polite"></div>' : '<div class="empty">Your first win goes here.</div>'; }
+document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ scMonth = m.dataset.scm; renderWins(); hydrateFiles(); return; }
+  const x = e.target.closest("[data-scx]"); if (x){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); setTimeout(() => { const T = $("sc-toast"); if (T) toast(T, "Removed.", () => set("scraps", id, keep)); }, 80); } });
+
+/* ---------- Pie of life ---------- */
+const PIE = [["family","Family"],["love","Love"],["friends","Friends"],["body","Body"],["mind","Mind"],["work","Work"],["money","Money"],["fun","Fun"]], PIEC = ["#ff9f7a","#ff7d9c","#ffc76b","#6dffb0","#8fb8ff","#c7a4ff","#7fe3e0","#f3ef8b"];
+const pies = () => all("pie").sort((a,b) => b.id.localeCompare(a.id));
+const pieAvg = p => (PIE.reduce((a,[k]) => a + (Number(p.s[k])||0), 0)/PIE.length).toFixed(1), pieLow = p => PIE.slice().sort((a,b) => (p.s[a[0]]||0) - (p.s[b[0]]||0))[0];
+let pieD = null;
+function pieSvg(s, prev){ const R = 118, n = PIE.length, arc = (i,r) => { const a0 = -Math.PI/2 + i*2*Math.PI/n, a1 = a0 + 2*Math.PI/n; return "M0 0L" + (r*Math.cos(a0)).toFixed(1) + " " + (r*Math.sin(a0)).toFixed(1) + "A" + r + " " + r + " 0 0 1 " + (r*Math.cos(a1)).toFixed(1) + " " + (r*Math.sin(a1)).toFixed(1) + "Z"; };
+  return '<svg viewBox="-165 -148 330 296" width="100%" role="img" aria-label="' + PIE.map(([k,t]) => t + " " + (s[k]||0)).join(", ") + '">' + PIE.map(([k,t],i) => { const am = -Math.PI/2 + (i+.5)*2*Math.PI/n, lx = 126*Math.cos(am), ly = 134*Math.sin(am) + 4; return '<path d="' + arc(i,R) + '" fill="rgba(225,255,240,.05)" stroke="rgba(225,255,240,.14)"/><path d="' + arc(i, Math.max(6, R*(s[k]||0)/10)) + '" fill="' + PIEC[i] + '" fill-opacity=".85" stroke="#04130f" stroke-width="1.5"/>' + (prev ? '<path d="' + arc(i, R*(prev[k]||0)/10) + '" fill="none" stroke="#fff" stroke-dasharray="3 4" stroke-opacity=".7"/>' : "") + '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (Math.cos(am) > .5 ? "start" : Math.cos(am) < -.5 ? "end" : "middle") + '" fill="currentColor" font-size="12.5">' + t + '</text>'; }).join("") + '</svg>'; }
+function pieDraw(){ const P = pies(), prev = P.find(p => p.id !== todayIso()), low = pieLow({s:pieD}), touched = pieD._t || P.length; const s = Object.assign({}, pieD); delete s._t; $("pie-svg").innerHTML = pieSvg(s, prev && prev.s); $("pie-read").textContent = touched ? "Thinnest slice: " + low[1] + ". Pick one small thing for it this week." + (prev ? " Dotted line: " + fmt(prev.id) + "." : "") : "Move each slider. First number that comes is the right one."; }
+function renderPie(){ const P = pies(), last = P[0]; if (!pieD) pieD = Object.assign({}, last ? last.s : Object.fromEntries(PIE.map(([k]) => [k,5])));
+  $("pie-when").textContent = last ? "last: " + fmt(last.id) : "first time"; if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pk)) $("pie-rows").innerHTML = PIE.map(([k,t],i) => '<label class="pierow"><span><i style="background:' + PIEC[i] + '"></i>' + t + '</span><input type="range" min="1" max="10" step="1" value="' + pieD[k] + '" data-pk="' + k + '" aria-label="' + t + '" style="accent-color:' + PIEC[i] + '"><b>' + pieD[k] + '</b></label>').join(""); pieDraw(); }
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.pk; if (!k) return; pieD[k] = Number(e.target.value); pieD._t = 1; e.target.nextElementSibling.textContent = e.target.value; pieDraw(); });
+$("pie-save").addEventListener("click", () => { const s = Object.assign({}, pieD); delete s._t; set("pie", todayIso(), {date:todayIso(), s, at:nowIso()}); xpTick("pie-" + todayIso(), true, {key:"pie", label:"Scored the pie of life", xp:10}, $("pie-save")); $("pie-toast").textContent = "Saved. Next time you'll see what moved."; });
+
 let raf = 0;
-const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin};
+const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin, wins:renderWins, pie:renderPie};
 /* Every fold says what it does (30 Nov 2026, his note: "easier to toggle and KNOW what im toggling, the text on those are always small"). Strips the old ▾ and adds a Show/Hide pill via CSS. */
 function tidyToggles(){ document.querySelectorAll("details > summary:not(.tg)").forEach(sm => { sm.classList.add("tg"); sm.querySelectorAll("span").forEach(sp => { if (/^\s*[▾▴]\s*$/.test(sp.textContent)) sp.remove(); }); sm.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[▾▴]\s*$/, ""); }); }); }
-function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { (R[route] || renderHome)(); tidyToggles(); }); }
+function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { (R[route] || renderHome)(); tidyToggles(); hydrateFiles(); }); }
 
 /* ---------- Boot ---------- */
 let session = null, offlineOk = false;

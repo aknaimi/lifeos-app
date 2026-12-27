@@ -37,3 +37,11 @@ do $$ begin
     alter publication supabase_realtime add table public.docs;
   end if;
 end $$;
+
+-- Photos and voice notes dropped in the app (27 Dec 2026): private bucket, owner only.
+insert into storage.buckets (id, name, public) values ('drops', 'drops', false) on conflict (id) do nothing;
+drop policy if exists drops_owner_all on storage.objects;
+create policy drops_owner_all on storage.objects
+  for all to authenticated
+  using (bucket_id = 'drops' and auth.uid() in (select uid from public.owners))
+  with check (bucket_id = 'drops' and auth.uid() in (select uid from public.owners));
