@@ -1389,7 +1389,7 @@ $("drop-t").addEventListener("input", () => ls(padKey(), $("drop-t").value));
 function dropClear(){ if (dropUrl) URL.revokeObjectURL(dropUrl); dropBlob = null; dropFt = ""; dropUrl = ""; $("drop-img").value = ""; $("drop-prev").hidden = true; $("drop-prev").innerHTML = ""; }
 function dropShow(){ dropUrl = URL.createObjectURL(dropBlob); $("drop-prev").hidden = false; $("drop-prev").innerHTML = (dropFt === "aud" ? '<audio controls src="' + dropUrl + '"></audio>' : '<img alt="" src="' + dropUrl + '">') + '<button type="button" class="x" id="drop-x" aria-label="Remove">×</button>'; }
 // Big enough to print a full page one day (27 Dec 2026).
-async function shrink(f){ const url = URL.createObjectURL(f); try{ const im = await new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const s = Math.min(1, 2400/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width*s); cv.height = Math.round(im.height*s); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return await new Promise((ok,no) => cv.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", .86)); } finally { URL.revokeObjectURL(url); } }
+async function shrink(f, max = 2400){ const url = URL.createObjectURL(f); try{ const im = await new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const s = Math.min(1, max/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width*s); cv.height = Math.round(im.height*s); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return await new Promise((ok,no) => cv.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", .86)); } finally { URL.revokeObjectURL(url); } }
 $("drop-img").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try{ const b = await shrink(f); dropClear(); dropBlob = b; dropFt = "img"; dropShow(); }catch(err){ $("pad-toast").textContent = "Couldn't read that photo."; } });
 $("drop-mic").addEventListener("click", async () => { if (rec){ rec.stop(); return; }
   try{ const st = await navigator.mediaDevices.getUserMedia({audio:true}), parts = []; rec = new MediaRecorder(st); rec.ondataavailable = ev => parts.push(ev.data);
@@ -1405,51 +1405,61 @@ $("drop-form").addEventListener("submit", async e => { e.preventDefault(); if (d
   dropBusy = false; const x = file ? {file, ft} : {}, name = t || (ft === "aud" ? "Voice note" : "Photo"); $("drop-t").value = ""; ls(padKey(), ""); dropClear(); padClose();
   if (kind === "todo"){ const ids = (file ? [name] : name.split("\n").map(s => s.replace(/^[-•*]\s*/, "").trim()).filter(Boolean)).map(s => add("admin", Object.assign({t:s, w:"Dropped on Home", state:"you", order:-Date.now()/1e9, date:"", due:"", g:"Other", src:"drop", at:nowIso()}, x))); toast(T, ids.length > 1 ? ids.length + " on your list." : "On your list.", () => ids.forEach(i => del("admin", i))); }
   else if (kind === "note"){ const id = add("thoughts", Object.assign({t:name, at:nowIso(), date:todayIso(), thread:"", src:"app"}, x)); toast(T, "Kept in Think.", () => del("thoughts", id)); }
-  else if (kind === "win"){ const id = add("scraps", Object.assign({t:book && !t ? "A good one" : name, date:todayIso(), at:nowIso()}, book ? {show:true} : {}, x)); if (book) bkI = 2; xpTick("scrap-" + id, true, {key:"scrap", label:"Win · " + name.slice(0,40), xp:5}, $("drop-form")); toast(T, "In your scrapbook. +5", () => { del("scraps", id); xpTick("scrap-" + id, false, {}, null); }); }
+  else if (kind === "win"){ const id = add("scraps", Object.assign({t:book && !t ? "A good one" : name, date:todayIso(), at:nowIso()}, book ? {show:true} : {}, x)); if (book) flNew = id; xpTick("scrap-" + id, true, {key:"scrap", label:"Win · " + name.slice(0,40), xp:5}, $("drop-form")); toast(T, "In your scrapbook. +5", () => { del("scraps", id); xpTick("scrap-" + id, false, {}, null); }); }
   else { const ids = (file ? [name] : name.split(/[,\n]/).map(s => s.trim()).filter(Boolean)).filter(s => !shopHas(s)).map(s => add("shop", Object.assign({t:s, done:false, at:nowIso()}, x))); toast(T, "On the shopping list.", () => ids.forEach(i => del("shop", i))); } });
 
 const JAR = '<svg viewBox="0 0 120 140" aria-hidden="true"><g class="jlid"><rect x="28" y="6" width="64" height="16" rx="5" fill="#c98a4b"/><rect x="34" y="2" width="52" height="7" rx="3" fill="#e0a868"/></g><path d="M30 24h60v8c10 6 16 16 16 30v52c0 12-8 20-20 20H34c-12 0-20-8-20-20V62c0-14 6-24 16-30z" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/><g class="jck"><circle cx="40" cy="112" r="13" fill="#d49a5a"/><circle cx="66" cy="114" r="13" fill="#c78b4c"/><circle cx="88" cy="110" r="12" fill="#d8a263"/><circle cx="52" cy="90" r="13" fill="#cf9455"/><circle cx="78" cy="88" r="12" fill="#d49a5a"/><circle cx="64" cy="68" r="12" fill="#c98e50"/><g fill="#5a3214"><circle cx="36" cy="108" r="2.2"/><circle cx="44" cy="116" r="2"/><circle cx="62" cy="110" r="2.2"/><circle cx="70" cy="118" r="2"/><circle cx="86" cy="106" r="2"/><circle cx="91" cy="114" r="2"/><circle cx="48" cy="86" r="2.2"/><circle cx="56" cy="94" r="2"/><circle cx="75" cy="84" r="2"/><circle cx="81" cy="92" r="2"/><circle cx="60" cy="65" r="2"/><circle cx="68" cy="71" r="2"/></g></g></svg>';
 /* ---------- Wins scrapbook ---------- */
 // Cookie jar entries carry loose dates ("29 Nov", "Oct", "since Oct"); all of them are from the 2026 season or later.
 function cookieIso(x){ if (x.at) return localIso(new Date(x.at)); const m = String(x.d || "").toLowerCase().match(/(\d{1,2})?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); return m ? "2026-" + pad(MON3.indexOf(m[2]) + 1) + "-" + pad(Number(m[1]) || 1) : "2026-10-01"; }
-function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show}))).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
+function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show, file:x.file, ft:x.ft}))).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
 // One jar (27 Dec 2026, his ask: "win jar should always update fast"): scraps and cookies are the same list everywhere, and every one can be deleted.
 const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
-/* The scrapbook turns like a real one (27 Dec 2026, his ask: "like the video where he turns the pages"). A cover, one month after the other, a free spot for his own photo.
-   Shows only what he'd happily talk about: anything marked show:false (money, love, Dad) lives in the cookie jar on Think. */
-let bkI = 0, bkN = 0, bkMonths = [], bkCap = 4, bkH = 0;
+/* The scrapbook you fly through (27 Dec 2026, his pick of three: "fly is sick!!!"). Newest first, each thing sits deeper in the dark and scrolling moves him towards it.
+   Shows only what he'd happily talk about: anything marked show:false (money, love, Dad) lives in the cookie jar on Think. Tap one to add a photo, change the words or remove it. */
 const bookList = () => scraps().filter(x => x.show !== false), mName = m => MONTHS[Number(m.slice(5)) - 1];
-function bookPages(){ const S = bookList(), out = [{k:"cover"}, {k:"add"}]; bkMonths = [];
-  [...new Set(S.map(x => x.date.slice(0,7)))].forEach(m => { bkMonths.push([m, out.length]); let cur = null, w = 9;
-    S.filter(x => x.date.slice(0,7) === m).forEach(x => { const s = x.file ? 9 : 1; if (w + s > bkCap){ cur = {k:"page", m, L:[], first:!cur}; out.push(cur); w = 0; } cur.L.push(x); w += s; }); });
-  out.push({k:"end"}); return out; }
-const FREE = '<button type="button" class="scrap free" data-bkadd="1"><span class="fr"><i>+</i></span><b>Your photo here</b><p>A place, a person, a good day</p></button>';
-function pageHtml(p, i){ const sc = (x,n) => '<article class="scrap s' + (n % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + winX(x) + '</small></article>';
-  return p.k === "cover" ? '<div class="cv"><i class="cvt"></i><span>Anton</span><b>The good<br>stuff</b><span>swipe to open</span></div>' : p.k === "add" ? '<h2>Stick one in</h2>' + FREE : p.k === "end" ? '<div class="endp"><b>To be continued</b></div>'
-    : '<h2>' + (p.first ? mName(p.m) : "") + '</h2><div class="scgrid">' + p.L.map((x,n) => sc(x, n + i)).join("") + '</div>'; }
-let bkSig = "";
-// A photo gets a page to itself, and a page never holds more than fits: if one overflows, every page takes one less.
-function renderWins(){ if (innerHeight !== bkH){ bkH = innerHeight; bkCap = 4; } const P = bookPages(); bkN = P.length; bkI = Math.min(bkI, bkN - 1); const sig = JSON.stringify(P);
-  if (sig !== bkSig || !$("sc-page").firstChild){ bkSig = sig; $("sc-page").innerHTML = P.map((p,i) => '<section class="leaf ' + p.k + '" style="z-index:' + (bkN - i) + '">' + pageHtml(p,i) + '<i class="shade"></i></section>').join("");
-    if (route === "wins" && bkCap > 1 && [...document.querySelectorAll("#sc-page .leaf.page")].some(x => !x.querySelector(".pic") && x.scrollHeight > x.clientHeight + 1)){ bkCap--; return renderWins(); } }
-  bkPaint(); }
-function bkPaint(){ const L = document.querySelectorAll("#sc-page .leaf"); L.forEach((x,i) => { x.style.transition = ""; x.style.transform = ""; x.style.setProperty("--sh", 0); x.classList.toggle("turned", i < bkI); x.classList.toggle("far", i > bkI + 1 || i < bkI - 1); x.inert = i !== bkI; });
-  const cur = bkMonths.filter(m => m[1] <= bkI).pop(); $("sc-months").innerHTML = bkMonths.map(([m]) => '<button class="chip' + (cur && cur[0] === m ? " on" : "") + '" data-scm="' + m + '">' + mName(m) + '</button>').join("");
-  $("bk-prev").disabled = bkI === 0; $("bk-next").disabled = bkI >= bkN - 1; }
-function bkGo(i){ i = Math.max(0, Math.min(bkN - 1, i)); if (i === bkI) { bkPaint(); return; } bkI = i; bkPaint(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
-$("bk-prev").addEventListener("click", () => bkGo(bkI - 1)); $("bk-next").addEventListener("click", () => bkGo(bkI + 1));
-/* The page follows the finger, then falls to one side. */
-let bkT = null, bkMoved = false;
-$("sc-page").addEventListener("touchstart", e => { bkMoved = false; bkT = e.touches.length === 1 ? {x:e.touches[0].clientX, y:e.touches[0].clientY, dx:0, on:false} : null; }, {passive:true});
-$("sc-page").addEventListener("touchmove", e => { if (!bkT) return; const dx = e.touches[0].clientX - bkT.x, dy = e.touches[0].clientY - bkT.y;
-  if (!bkT.on){ if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)){ bkT = null; return; } if (Math.abs(dx) < 8) return; bkT.on = bkMoved = true; }
-  e.preventDefault(); bkT.dx = dx; const L = document.querySelectorAll("#sc-page .leaf"), wd = $("sc-page").offsetWidth, el = dx < 0 ? (bkI < bkN - 1 ? L[bkI] : null) : (bkI > 0 ? L[bkI - 1] : null); if (!el) return;
-  const a = dx < 0 ? Math.max(-178, dx / wd * 190) : Math.min(0, -178 + dx / wd * 190); el.style.transition = "none"; el.style.transform = "rotateY(" + a + "deg)"; el.style.setProperty("--sh", Math.min(.4, Math.abs(a) / 300)); }, {passive:false});
-["touchend","touchcancel"].forEach(ev => $("sc-page").addEventListener(ev, () => { if (!bkT) return; const dx = bkT.on ? bkT.dx : 0; bkT = null; if (dx < -50) bkGo(bkI + 1); else if (dx > 50) bkGo(bkI - 1); else if (dx) bkPaint(); }));
-$("sc-page").addEventListener("click", e => { if (bkMoved){ bkMoved = false; return; } if (e.target.closest("[data-bkadd]")) $("bk-img").click(); else if (e.target.closest(".cover")) bkGo(1); });
+const FGAP = 520, FK = .62, flKey = x => x.own ? x.id : "c:" + x.t, flT = x => x.t === "A good one" || x.t === "Photo" ? "" : x.t;
+let F = [], flSig = "", flNew = "", flOpen = "", flPick = "", flRaf = 0;
+const flPics = {};
+// A small copy for flying, made once per photo; the full one stays put for printing.
+async function flPic(p){ if (p.startsWith("data:")) return p; if (flPics[p]) return flPics[p]; if (!sb) return "";
+  return flPics[p] = (async () => { try{ const r = await sb.storage.from("drops").download(p); if (r.error) throw r.error; return URL.createObjectURL(await shrink(r.data, 1200)); }catch(e){ delete flPics[p]; return ""; } })(); }
+async function flLoad(el){ const im = el && el.querySelector("img[data-fp]"); if (!im || im.src || im.dataset.b) return; im.dataset.b = 1; const u = await flPic(im.dataset.fp); im.dataset.b = ""; if (u) im.src = u; }
+const flWhen = x => x.dl || fmt(x.date);
+function flCard(x, i){ const t = flT(x), pic = x.file && x.ft !== "aud"; return '<div class="fp ' + (pic ? "ph" : "k" + i % 5) + (t.length > 52 ? " long" : "") + '">' + (pic ? '<img alt="" data-fp="' + esc(x.file) + '">' : "") + '<div class="fin"><small>' + esc(flWhen(x)) + '</small>' + (t ? '<h2>' + esc(t) + '</h2>' : "") + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '</div></div>'; }
+function renderWins(){ const S = bookList(), sig = JSON.stringify(S), fl = $("fl");
+  if (sig !== flSig){ flSig = sig; F = []; [...new Set(S.map(x => x.date.slice(0,7)))].forEach(m => { const L = S.filter(x => x.date.slice(0,7) === m); F.push({h:mName(m), m, s:m.slice(0,4) + " · " + L.length + (L.length === 1 ? " good thing" : " good things")}); L.forEach(x => F.push(Object.assign({m}, x))); });
+    if (S.length) F.push({h:"The start", s:"More to come"}); else F.push({h:"Empty", s:"Add your first photo"});
+    document.querySelectorAll("#sg .fy").forEach(x => x.remove());
+    let at = 0; F.forEach((x,i) => { const e = document.createElement(x.h ? "div" : "button"); e.className = "fy" + (x.h ? " fh" : ""); if (!x.h){ e.type = "button"; e.dataset.fo = flKey(x); e.setAttribute("aria-label", (flT(x) || "Photo") + ", " + flWhen(x)); } e.innerHTML = x.h ? '<b>' + esc(x.h) + '</b><span>' + esc(x.s) + '</span>' : flCard(x, i); x.e = e; x.z = at; at += x.h ? FGAP*2 : FGAP; x.x = x.h ? 0 : (i % 2 ? 1 : -1)*(5 + (i*13) % 5); x.y = x.h ? -37 : (i*29) % 18 - 9; $("sg").append(e); });
+    $("ln").style.height = Math.round((F[F.length - 1].z + 90)*FK) + "px"; $("sc-months").innerHTML = F.filter(x => x.h && x.m).map(x => '<button class="chip" data-scm="' + x.m + '">' + esc(x.h) + '</button>').join(""); }
+  if (flNew){ const i = F.findIndex(x => !x.h && flKey(x) === flNew); if (i >= 0){ flNew = ""; flGo(i); } }
+  flDraw(); }
+function flGo(i, slow){ if (i >= 0) $("fl").scrollTo({top:Math.max(0, (F[i].z + (F[i].h ? 0 : 130))*FK), behavior:slow ? "smooth" : "instant"}); }
+function flDraw(){ const fl = $("fl"), cam = fl.scrollTop/FK - 150, w = Math.min(fl.clientWidth, 560)/100; let cur = "";
+  F.forEach(x => { const d = x.z - cam + 420, on = d > 95 && d < 2900, s = x.e.style; s.visibility = on ? "" : "hidden"; if (x.h && x.m && d < 900) cur = x.m; if (!on) return; const k = 420/d;
+    s.transform = "translate(" + (x.x*k*w*1.25).toFixed(1) + "px," + (x.y*k*w).toFixed(1) + "px) scale(" + k.toFixed(4) + ")"; s.zIndex = 3000 - Math.round(d); s.opacity = d < 260 ? Math.max(0, (d - 95)/165) : Math.min(1, (2900 - d)/1500); s.pointerEvents = d < 220 || d > 1500 ? "none" : ""; if (d < 2700) flLoad(x.e); });
+  document.querySelectorAll("#sc-months .chip").forEach(c => c.classList.toggle("on", c.dataset.scm === (cur || (F[0] || {}).m))); $("fl-hint").style.opacity = fl.scrollTop < 30 && F.length > 2 ? 1 : 0; }
+$("fl").addEventListener("scroll", () => { cancelAnimationFrame(flRaf); flRaf = requestAnimationFrame(flDraw); }, {passive:true});
+window.addEventListener("resize", () => { if (route === "wins") flDraw(); });
+/* One card, opened. */
+const flFind = k => bookList().find(x => flKey(x) === k);
+function flSet(k, ch){ if (!k.startsWith("c:")){ update("scraps", k, ch); return k; } const t = k.slice(2), L = cjList(), i = L.findIndex(c => c.t === t); if (i < 0) return k; set("meta","cookies",Object.assign({}, get("meta","cookies"), {list:L.map((c,j) => j === i ? Object.assign({}, c, ch) : c)})); return "c:" + (ch.t || t); }
+function flShow(k){ const x = flFind(k); if (!x) return; flOpen = k; const pic = x.file && x.ft !== "aud", i = F.findIndex(y => !y.h && flKey(y) === k); $("fo").className = "fo " + (pic ? "ph" : "k" + i % 5); $("fo-img").hidden = !pic; $("fo-img").removeAttribute("src"); if (pic) flPic(x.file).then(u => { if (u && flOpen === k) $("fo-img").src = u; });
+  $("fo-when").textContent = flWhen(x); $("fo-t").value = flT(x); $("fo-n").textContent = x.n || ""; $("fo-pic").textContent = pic ? "Change photo" : "Add a photo"; const X = $("fo-del"); delete X.dataset.scx; delete X.dataset.cjx; if (x.own) X.dataset.scx = x.id; else X.dataset.cjx = x.t; $("fo").hidden = false; document.body.classList.add("padon"); grow($("fo-t")); }
+function flClose(keep){ if (!flOpen) return; const k = flOpen, x = flFind(k), v = $("fo-t").value.trim().replace(/\s*\n\s*/g, " "); flOpen = ""; $("fo-t").blur(); $("fo").hidden = true; document.body.classList.remove("padon"); if (keep && x && v && v !== flT(x)) flSet(k, {t:v}); render(); }
+$("fo-x").addEventListener("click", () => flClose(true)); $("fo-del").addEventListener("click", () => flClose(false)); $("fo-t").addEventListener("input", () => grow($("fo-t")));
+$("fo-t").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("fo-t").blur(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && flOpen) flClose(true); });
+window.addEventListener("hashchange", () => { if (flOpen) flClose(true); });
+$("sg").addEventListener("click", e => { const b = e.target.closest("[data-fo]"); if (b) flShow(b.dataset.fo); });
+$("fo-pic").addEventListener("click", () => { flPick = flOpen; $("bk-img").click(); });
+$("bk-add").addEventListener("click", () => { flPick = ""; });
+$("bk-img").addEventListener("change", async e => { const f = e.target.files[0], k = flPick; flPick = ""; if (!k || !f) return; e.stopImmediatePropagation(); e.target.value = ""; $("fo-pic").textContent = "Saving…";
+  try{ dropClear(); dropBlob = await shrink(f); dropFt = "img"; const file = await dropUpload(); dropClear(); const nk = flSet(k, {file, ft:"img"}); if (flOpen === k) { const typed = $("fo-t").value; flSig = ""; renderWins(); flShow(nk); $("fo-t").value = typed; grow($("fo-t")); } render(); }catch(err){ dropClear(); $("fo-pic").textContent = "No signal, try again"; } });
 $("bk-add").addEventListener("click", () => $("bk-img").click());
 $("bk-img").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try{ const b = await shrink(f); dropClear(); dropBlob = b; dropFt = "img"; dropShow(); padOpen({kind:"win", book:true}); }catch(err){ toast($("sc-toast"), "Couldn't read that photo."); } });
-document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ const h = bkMonths.find(x => x[0] === m.dataset.scm); if (h) bkGo(h[1]); return; }
+document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ flGo(F.findIndex(x => x.h && x.m === m.dataset.scm), true); return; }
   const x = e.target.closest("[data-scx],[data-cjx]"); if (!x) return; const inJar = !!x.closest("#cj-list"); let undo;
   if (x.dataset.scx){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); undo = () => set("scraps", id, keep); }
   else { const old = cjList(), at = old.findIndex(c => c.t === x.dataset.cjx); if (at < 0) return; const c = old[at]; set("meta","cookies",{list:old.filter((_,i) => i !== at)}); undo = () => { const L = cjList().slice(); L.splice(at, 0, c); set("meta","cookies",{list:L}); }; }
