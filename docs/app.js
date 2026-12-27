@@ -1439,7 +1439,7 @@ function flGo(i, slow){ if (i >= 0) $("fl").scrollTo({top:Math.max(0, (F[i].z + 
 function flDraw(){ const fl = $("fl"), cam = fl.scrollTop/FK - 150, w = Math.min(fl.clientWidth, 560)/100; let cur = "";
   F.forEach(x => { const d = x.z - cam + 420, on = d > 95 && d < 2900, s = x.e.style; s.visibility = on ? "" : "hidden"; if (x.h && x.m && d < 900) cur = x.m; if (!on) return; const k = 420/d;
     s.transform = "translate(" + (x.x*k*w*1.25).toFixed(1) + "px," + (x.y*k*w).toFixed(1) + "px) scale(" + k.toFixed(4) + ")"; s.zIndex = 3000 - Math.round(d); s.opacity = d < 260 ? Math.max(0, (d - 95)/165) : Math.min(1, (2900 - d)/1500); s.pointerEvents = d < 220 || d > 1500 ? "none" : ""; if (d < 2700) flLoad(x.e); });
-  document.querySelectorAll("#sc-months .chip").forEach(c => c.classList.toggle("on", c.dataset.scm === (cur || (F[0] || {}).m))); $("fl-hint").style.opacity = fl.scrollTop < 30 && F.length > 2 ? 1 : 0; }
+  cur = cur || (F[0] || {}).m; const B = $("sc-months"); B.querySelectorAll(".chip").forEach(c => { const on = c.dataset.scm === cur; if (on && !c.classList.contains("on")) B.scrollTo({left:c.offsetLeft - B.offsetLeft - (B.clientWidth - c.offsetWidth)/2, behavior:"smooth"}); c.classList.toggle("on", on); }); $("fl-hint").style.opacity = fl.scrollTop < 30 && F.length > 2 ? 1 : 0; }
 $("fl").addEventListener("scroll", () => { cancelAnimationFrame(flRaf); flRaf = requestAnimationFrame(flDraw); }, {passive:true});
 window.addEventListener("resize", () => { if (route === "wins") flDraw(); });
 /* One card, opened. */
