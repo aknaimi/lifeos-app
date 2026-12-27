@@ -475,7 +475,7 @@ function tnLine(){
 function renderTonight(){
   tnLoad(); const d = todayIso(), doc = tonightDoc(d), n = tonightDays().length, l = tnLine();
   $("tn-date").textContent = dayName(d); nudgeDraw();
-  $("tn-line").textContent = l ? l.x : "What went right today?"; $("tn-from").textContent = l ? "You, " + new Date(l.d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long"}) : "";
+  $("tn-line").textContent = l ? l.x : "What went right today?"; $("tn-from").textContent = l ? new Date(l.d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long"}) : "";
   $("tn-start").textContent = doc.done ? "Saved ✓ Add to it" : tnCount() ? "Carry on" : "Start tonight";
   $("tn-day").textContent = n === 1 ? "1 so far" : n + " so far";
   $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && TNQ.some(q => tnLines(t[q[0]]).length)).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + tnLines(t.wins).length + ' wins · ' + tnLines(t.grateful).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful], ["Who I want to be", t.be]].filter(([,L]) => tnLines(L).length).map(([k,L]) => '<b>' + k + '</b>' + tnLines(L).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
