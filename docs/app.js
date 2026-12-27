@@ -18,6 +18,16 @@ const fmt = d => { try{ return new Date(String(d).length === 10 ? d+"T12:00:00" 
 const dayName = d => new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
 const rid = () => Math.random().toString(36).slice(2,12) + Date.now().toString(36);
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+/* No amounts anywhere but Money (27 Dec 2026, his ask). Money sits behind his PIN; every other screen, and any future note, shows ••• in place of a figure. Display only: his words stay as he wrote them. */
+const AMT = /[~≈]?(?:[+−-]\s?)?[€£$]\s?\d(?:[\d.,]*\d)?(?:\s?[kKmM](?![a-z]))?\+?(?:\s?(?:to|–|-)\s?[€£$]?\s?\d(?:[\d.,]*\d)?(?:\s?[kKmM](?![a-z]))?(?!\s?(?:am|pm|h\b|:|months?|days?|weeks?|years?|people)))?|\d(?:[\d.,]*\d)?\s?[kKmM]?\s?(?:€|£|euros?\b|EUR\b|GBP\b|USD\b|pounds\b|dollars?\b)|\d+(?:\s?(?:to|–|-)\s?\d+)?\s?[kK](?= (?:a|per) month)/g;
+const noAmt = s => s.replace(AMT, "•••");
+function hideAmounts(root){
+  const el = root.nodeType === 3 ? root.parentElement : root; if (!el || !el.closest || el.closest("#v-money,script,style,textarea")) return;
+  const fix = n => { const t = n.nodeValue; if (!/\d/.test(t) || (n.parentElement && n.parentElement.closest("#v-money,script,style,textarea"))) return; const x = noAmt(t); if (x !== t) n.nodeValue = x; };
+  if (root.nodeType === 3) return fix(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) fix(n);
+}
+new MutationObserver(L => L.forEach(x => x.type === "characterData" ? hideAmounts(x.target) : x.addedNodes.forEach(n => { if (n.nodeType === 1 || n.nodeType === 3) hideAmounts(n); }))).observe(document.body, {childList:true, subtree:true, characterData:true});
 const eur = n => "€" + Math.round(n).toLocaleString("en-GB");
 const num = s => { const m = String(s||"").replace(/,/g,"").match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
 function ls(k, v){ try{ if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
@@ -699,6 +709,7 @@ function treProject(F, inv){
   for (let m = 1; m <= 12; m++){ c += inv * (1 - F.aside) - F.burn.target - (F.bets || 0); F.oneoffs.filter(o => o.m === m).forEach(o => c -= o.eur); c -= off(m); p.push(c); }
   return p;
 }
+const k1 = n => (n < 0 ? "−€" : "€") + Math.abs(Math.round(n / 1000)) + "k";
 function renderTreasury(m){
   const F = m.forecast, el = $("mo-tre");
   el.hidden = !F; if (!F) return;
@@ -710,10 +721,9 @@ function renderTreasury(m){
   const band = d(hi) + lo.slice().reverse().map((v,i) => "L" + X(12 - i).toFixed(1) + " " + Y(v).toFixed(1)).join("") + "Z";
   const M = "JFMAMJJASOND", S = [["low","Low"],["likely","Likely"],["high","High"],["breakout","Breakout"]].filter(([k]) => F.invoiced[k]);
   let html = '<button class="tre-hd" id="mo-treTap" aria-expanded="' + treOpen + '"><span class="k">💰 The Treasury · 2027</span><span class="op">' + (treOpen ? "Close" : "Open") + ' ›</span></button>' +
-    '<div class="tre-big">' + e50(end) + '</div><div class="tre-s">on 31 Dec 2027, ' + (trePick === "likely" ? "likely case" : trePick + " case") + ', after tax, every trip and the Sprite</div>' +
-    '<svg class="tre-line" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><path d="' + band + '" fill="#ffe6a0" fill-opacity=".08"/><path d="' + d(L) + '" fill="none" stroke="#ffd46b" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
-    '<div class="tre-prog"><i style="width:' + Math.min(100, Math.max(0, end / nxt.eur * 100)) + '%"></i></div>' +
-    '<div class="tre-ps"><span>' + e50(end) + ' of ' + e50(nxt.eur) + ', ' + esc((nxt.t || "").toLowerCase()) + '</span><span>no ceiling ↑</span></div>' +
+    '<div class="tre-big">' + k1(lo[12]) + ' <i>to</i> ' + k1(hi[12]) + '</div><div class="tre-s">by 31 Dec 2027, after tax, every trip and the Sprite</div>' +
+    '<svg class="tre-line" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><path d="' + band + '" fill="#ffe6a0" fill-opacity=".2"/><path d="' + d(L) + '" fill="none" stroke="#ffd46b" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity=".8" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="tre-ps"><span>' + (trePick === "likely" ? "middle of the road" : "at " + e50(inv) + " a month") + ': around ' + k1(end) + '</span><span>no ceiling ↑</span></div>' +
     '<div class="tre-qs">' + (F.quarters || []).map(q => '<span>' + esc(q.q) + '<b>' + esc(q.t.split(",")[0].split(" or ")[0]) + '</b></span>').join("") + '</div>';
   if (treOpen){
     html += '<div class="tre-more">' +
@@ -749,13 +759,13 @@ function renderBuys(m){
 function renderMoney(){
   const m = get("meta","money") || {}, burn = (m.burn || {}).eur || 0, subs = subsTotal(m), cuts = get("meta","subCuts") || {};
   $("mo-updated").textContent = m.updated ? "Updated " + m.updated : "";
-  renderTreasury(m); renderBuys(m);
-  const sk = m.skillSpend || null;
+  renderTreasury(m); renderBuys(m); renderGoals();
+  const skAll = (m.skillSpend || {}).items || [], skM = skAll.filter(x => String(x.d).slice(0,7) === todayIso().slice(0,7)), skV = skM.reduce((a,x) => a + (x.eur || 0), 0), skEst = skM.some(x => x.est);
   $("mo-tiles").innerHTML =
     '<div class="tile3"><div class="hd"><span>Saved</span></div><div><div class="n">' + esc(m.saved || "to fill") + '</div><div class="small">' + (m.emergencyFund ? "✓ emergency fund covered" : "emergency fund: to set") + '</div></div></div>' +
     '<div class="tile3"><div class="hd"><span>Spending</span></div><div><div class="n">' + eur(burn) + '</div><div class="small">a month, all in</div></div></div>' +
     '<button class="tile3" id="mo-subsJump"><div class="hd"><span>Subscriptions</span><span>›</span></div><div><div class="n">' + eur(subs) + '</div><div class="small">' + eur(subs*12) + ' a year</div></div></button>' +
-    '<div class="tile3"><div class="hd"><span>On your skills</span></div><div><div class="n">' + (sk ? eur(sk.v) : "…") + '</div><div class="small">' + esc(sk ? sk.note || ("this month") : "coaching, tools, books · /life fills it") + '</div></div></div>';
+    '<div class="tile3"><div class="hd"><span>On your skills</span></div><div><div class="n">' + (skM.length ? (skEst ? "~" : "") + eur(skV) : "…") + '</div><div class="small">' + (skM.length ? esc([...new Set(skM.map(x => x.t))].join(", ")) + ", this month" : "nothing logged yet this month") + '</div></div></div>';
   // Income: clickable bars + year to date
   const months = (m.months || []).slice(-8), hi = Math.max(1, ...months.map(x => x.v));
   const yr = String(new Date().getFullYear()), ytd = (m.months || []).filter(x => (x.y || inferYear(m.months, x)) === yr).reduce((a,x) => a + x.v, 0);
@@ -1033,7 +1043,9 @@ function renderWish(){
   $("wi-cats").innerHTML = cats.map(c => '<button class="chip sm' + (c === wiCat ? " on" : "") + '" data-wcat="' + esc(c) + '">' + esc(c) + '</button>').join("");
   const pickList = wiCat === "Wanted" ? ws.filter(w => w.state === "want") : wiCat === "Bought" ? ws.filter(w => w.state === "bought") : wiCat === "Passed" ? ws.filter(w => w.state === "pass") : ws.filter(w => w.cat === wiCat && w.state !== "pass");
   if (wiCat === "Drops") pickList.sort((a,b) => String(b.at).localeCompare(String(a.at)));
-  $("wi-list").innerHTML = pickList.length ? '<section class="panel">' + pickList.map(w => '<div class="goal wrow">' + (w.img ? '<a href="' + esc(w.url || "#") + '" target="_blank" rel="noopener"><img src="' + esc(w.img) + '" alt="" loading="lazy"></a>' : '<span class="gph"></span>') + '<span class="t"><b>' + esc(w.name) + '</b><span>' + esc([w.brand, w.pr || (w.price ? eur(w.price) : "")].filter(Boolean).join(" · ")) + '</span>' + (w.why ? '<span>' + esc(w.why) + '</span>' : "") + '<span class="chips" style="margin-top:6px">' + ["want","bought","pass"].map(st => '<button class="chip sm' + (w.state === st ? " on" : "") + '" data-ws="' + esc(w.id) + '" data-st="' + st + '">' + ({want:"Want",bought:"Bought",pass:"Pass"})[st] + '</button>').join("") + '</span></span>' + (w.cat === "Drops" ? '<button class="x" data-wdel="' + esc(w.id) + '" aria-label="Delete">×</button>' : '<span></span>') + '</div>').join("") + '</section>' : '<div class="empty" style="padding:0 6px">Nothing here yet.</div>';
+  $("wi-list").innerHTML = pickList.length ? '<section class="panel">' + pickList.map(w => '<div class="goal wrow">' + (w.img ? '<a href="' + esc(w.url || "#") + '" target="_blank" rel="noopener"><img src="' + esc(w.img) + '" alt="" loading="lazy"></a>' : '<span class="gph"></span>') + '<span class="t"><b>' + esc(w.name) + '</b><span>' + esc(w.brand || "") + '</span>' + (w.why ? '<span>' + esc(w.why) + '</span>' : "") + '<span class="chips" style="margin-top:6px">' + ["want","bought","pass"].map(st => '<button class="chip sm' + (w.state === st ? " on" : "") + '" data-ws="' + esc(w.id) + '" data-st="' + st + '">' + ({want:"Want",bought:"Bought",pass:"Pass"})[st] + '</button>').join("") + '</span></span>' + (w.cat === "Drops" ? '<button class="x" data-wdel="' + esc(w.id) + '" aria-label="Delete">×</button>' : '<span></span>') + '</div>').join("") + '</section>' : '<div class="empty" style="padding:0 6px">Nothing here yet.</div>';
+}
+function renderGoals(){
   const m = get("meta","money") || {}, big = all("wish").filter(w => w.saving && w.state !== "bought").sort((a,b) => (b.price||0) - (a.price||0));
   $("wi-goals").hidden = !big.length;
   $("wi-goals").innerHTML = '<div class="lab"><span>Saving for</span><span>tap + as you put money aside</span></div>' + big.map(w => { const pot = (m.pots2 || {})[w.id] || 0, pr = w.price || num(w.pr);

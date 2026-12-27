@@ -561,6 +561,7 @@ summary.tg>span:first-child{flex:1 1 auto}
 .tre-hd .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,230,160,.75)}
 .tre-hd .op{font-size:13px;color:#ffe6a0}
 .tre-big{font-family:var(--serif);font-size:46px;line-height:1;margin:8px 0 3px;color:#fff3c4;font-variant-numeric:tabular-nums}
+.tre-big i{font:400 20px var(--sans);opacity:.6;font-style:normal}
 .tre-s{font-size:12.5px;color:rgba(233,223,194,.7)}
 .tre-line{width:100%;height:64px;display:block;margin:10px 0 6px}
 .tre-prog{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 4px}.tre-prog i{display:block;height:100%;background:linear-gradient(90deg,#c3922f,#ffe6a0)}

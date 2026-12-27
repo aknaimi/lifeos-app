@@ -5,6 +5,7 @@ A win he deleted never comes back: every title added is remembered in meta/winsA
 import argparse, datetime as dt, json, re, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent)); import lifeos
 p = argparse.ArgumentParser(); p.add_argument("t"); p.add_argument("n", nargs="?", default=""); p.add_argument("--date", default=dt.date.today().isoformat()); p.add_argument("--show", action="store_true"); a = p.parse_args()
+if re.search(r"[€£$]\s?\d|\d\s?[kKmM]?\s?(?:€|£|euros?\b|EUR\b|pounds\b)", a.t + " " + a.n): sys.exit("No amounts in wins. Say it without the figure.")
 dt.date.fromisoformat(a.date); slug = re.sub(r"[^a-z0-9]+", "-", a.t.lower()).strip("-")[:50]
 with lifeos.conn() as c, c.cursor() as k:
     def get(col, i):
