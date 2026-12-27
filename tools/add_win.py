@@ -13,5 +13,5 @@ with lifeos.conn() as c, c.cursor() as k:
     seen = (get("meta", "winsAdded") or {}).get("ids", []); jar = [x["t"].lower() for x in (get("meta", "cookies") or {}).get("list", [])]
     if slug in seen or get("scraps", slug) or a.t.lower() in jar: sys.exit("Already added once (or he deleted it): " + a.t)
     d = {"t": a.t, "n": a.n, "date": a.date, "at": a.date + "T12:00:00Z", "src": "claude"}
-    if a.show: d["show"] = True
+    d["show"] = a.show
     put("scraps", slug, d); put("meta", "winsAdded", {"ids": seen + [slug]}); c.commit(); print("In the jar:", a.t)

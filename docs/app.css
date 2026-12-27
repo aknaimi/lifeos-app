@@ -753,3 +753,34 @@ summary.hrow .rs::after{content:"›";display:inline-block;margin-left:10px;tran
 .showing .tabs nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 .showing #home-day .tile3,.showing #home-four .tile3{grid-column:1/-1}
 @media (prefers-reduced-motion:reduce){.pad,.ldots.no{animation:none}}
+
+/* ---------- 27 Dec 2026, round three: scrapbook that turns, three rings, wide Tonight ---------- */
+.tnbar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:104px;padding:18px 20px;border-radius:20px;border:1px solid rgba(255,179,107,.38);background:linear-gradient(120deg,rgba(255,179,107,.26),rgba(4,16,15,.62) 70%);color:inherit;text-decoration:none}
+.tnbar b{display:block;font:400 38px/1 var(--serif);margin-bottom:6px}.tnbar i{font-style:normal;font-size:30px}.tnbar.ok i{color:var(--glow)}
+#home-day .brrow{width:100%}.brrow.ok b{color:var(--glow)}
+.wintile{align-items:center;justify-content:center!important;gap:6px!important;background:linear-gradient(160deg,rgba(214,154,90,.2),rgba(4,16,15,.6))!important}.wintile .jarart{width:54px}
+.book{position:relative;height:min(62vh,540px);perspective:1500px;margin:0 2px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.leaf{position:absolute;inset:0;transform-origin:0 50%;transform:rotateY(0);transition:transform .75s cubic-bezier(.35,.05,.25,1),visibility .75s;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#efe6d3 linear-gradient(90deg,rgba(80,55,20,.22),rgba(80,55,20,0) 9%);color:#2c241a;border-radius:4px 16px 16px 4px;padding:18px 16px 16px 24px;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.leaf.turned{transform:rotateY(-178deg);pointer-events:none}.leaf.far{visibility:hidden}
+.leaf .shade{position:absolute;inset:0;background:#1d1408;opacity:var(--sh,0);pointer-events:none}
+.leaf h2{font:400 34px/1 var(--serif);margin:0 0 14px;min-height:10px}
+.leaf .scgrid{columns:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;align-items:start}
+.leaf .scrap{margin:0;padding:16px 11px 4px}.leaf .scrap.pic{grid-column:1/-1;width:82%;justify-self:center}.leaf .scrap.pic .dimg{display:block;max-height:210px;object-fit:cover;margin-bottom:8px}
+.leaf .scrap b{font-size:19px}.leaf .scrap p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.leaf.cover{background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 8%),linear-gradient(150deg,#7a4526,#4a2512);color:#f4e3c4;cursor:pointer}
+.cv{height:100%;border:1.5px solid rgba(244,227,196,.35);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:34px 16px;text-align:center;position:relative}
+.cv b{font:400 58px/.98 var(--serif)}.cv span{font-size:14px;opacity:.8}.cvt{position:absolute;right:-1px;top:0;bottom:0;width:14px;background:rgba(0,0,0,.16)}
+.leaf .free{display:block;width:78%;margin:26px auto 0;padding:14px 14px 20px;border:0;transform:rotate(-2deg);cursor:pointer;color:inherit;text-align:center;font:inherit}
+.free .fr{display:grid;place-items:center;height:210px;border:2px dashed #c9b48c;border-radius:4px;background:#f6eedd;margin-bottom:14px}.free .fr i{font:400 54px/1 var(--serif);color:#a58a57}
+.endp{height:100%;display:grid;place-items:center}.endp b{font:400 34px/1 var(--serif);color:#8b7650}
+.bknav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}.bknav>button:not(.btn){width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:inherit;font-size:24px;cursor:pointer}.bknav>button:disabled{opacity:.3}
+.rings{position:relative;width:min(230px,62vw);margin:2px auto 0}.rings svg{display:block;width:100%}.rc{position:absolute;inset:0;display:grid;place-items:center}.rc b{font:400 32px/1 var(--serif)}
+.fresh .rg{animation:rgin 1s cubic-bezier(.3,.8,.3,1)}@keyframes rgin{from{stroke-dashoffset:var(--L)}}
+.rings.won svg{filter:drop-shadow(0 0 16px rgba(255,170,90,.55))}
+.rgh{font:400 32px/1.1 var(--serif);text-align:center;margin:14px 0 16px}
+.tesb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tesb button{min-height:76px;padding:10px 4px;border-radius:18px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);color:inherit;cursor:pointer;font:inherit}
+.tesb b{display:block;font-weight:600;font-size:17px;color:var(--c)}.tesb span{display:block;font-size:12.5px;margin-top:3px;opacity:.8}.tesb button.on{background:var(--c);color:#1a1208}.tesb .on b{color:inherit}.tesb button:active{transform:scale(.96)}
+.rwk{padding:2px 4px}.rday{text-align:center;font-size:12px;color:var(--muted)}.rday svg{width:100%;max-width:40px}.rday.today{color:var(--fg);font-weight:600}.rday.fut{opacity:.4}
+.roadh{display:flex;align-items:baseline;gap:8px}.roadh b{font:400 32px/1 var(--serif)}.roadh span{color:var(--muted);font-size:14px}.road svg{display:block;width:100%;margin-top:4px}
+.nx{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}.nx b{font-weight:600;display:block}.nx span span{display:block;color:var(--muted);font-size:13px;margin-top:2px}.nx .btn{flex:none}
+.trp h2{font:400 30px/1.1 var(--serif);margin:0 0 14px}.trk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.trk button{min-height:92px;border-radius:18px;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:28px;cursor:pointer}.trk b{display:block;font-size:15px;font-weight:500;margin-top:6px}.trp .link{display:block;margin:6px auto 0;min-height:36px}

@@ -591,29 +591,47 @@ document.addEventListener("click", e => {
     $("rl-km").value = x.km || ""; $("rl-t").value = x.time || ""; $("rl-n").value = x.name || ""; if (sel) sel.value = x.run || ""; $("rl-t").focus(); toast($("body-toast"), "Change what's wrong, then Save the fix."); return; }
   const t = e.target.closest("[data-run]");
   if (t){ const r = get("meta","run"), x = r.plan.flatMap(w => w.runs).find(y => y.id === t.dataset.run), d = all("wins").find(y => y.key === "run" && y.run === x.id);
-    if (d){ del("wins", d.id); return; } add("wins", {key:"run", label:"Run · " + x.t, run:x.id, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, t); return; }
+    if (d){ del("wins", d.id); return; } add("wins", {key:"run", label:"Run · " + x.t, run:x.id, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, t); wonCheck(); return; }
   if (e.target.closest("[data-runx]")){ const b = e.target.closest("[data-runx]"), wid = add("wins", {key:"run", label:"Run · extra", xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, b); toast($("body-toast"), "Extra run logged. +20 XP", () => del("wins", wid)); return; }
   const sv = e.target.closest("[data-rsave]");
   if (sv){ const k = sv.dataset.rsave, v = (document.querySelector('[data-rtime="' + k + '"]') || {}).value || "";
     if (!secOf(v)){ toast($("body-toast"), "Type it as minutes:seconds, like 24:40."); return; }
     update("meta","run", k === "race" ? {raceTime:v.trim()} : {tt5k:v.trim(), ttDate:todayIso()}); toast($("body-toast"), k === "race" ? "Race time saved." : "5K saved. Every pace in the plan just updated."); }
 });
-/* Health opens on one answer: what today is. A session done today = done. Else the next run of the plan week, else the gym. */
-function bodyHero(b, gyms, wk, nextGym){ const t = todayIso(), r = get("meta","run"), did = gyms.find(g => g.date === t), min = b.minPerWeek || 2, runs = all("wins").filter(x => x.key === "run" && x.run);
-  const w = r && r.plan ? r.plan[Math.max(0, r.plan.findIndex((x,i) => !r.plan[i+1] || r.plan[i+1].mon > t))] : null, nr = w && t <= r.race ? w.runs.find(x => !runs.some(y => y.run === x.id)) : null, pc = r && r.plan ? runPaces(r) : {};
-  const dl = r ? daysTo(r.race) : -1;
-  $("body-today").innerHTML = did ? '<span class="small">Today</span><div class="serif hh">Done. Now eat and sleep.</div><div class="small">' + esc(did.label || "Session logged") + '</div>'
-    : nr ? '<span class="small">Today</span><div class="serif hh">' + esc(nr.t.replace(/, or a run club$/, "")) + '</div><div class="hd2">' + esc(String(nr.d).replace(/\{(easy|tempo|fast|goal)\}/g, (_,k) => pc[k])) + '</div>' + (nr.tt || nr.race ? '<button class="btn solid big" data-hopen="hr-run">Log my time</button>' : '<button class="btn solid big" data-run="' + esc(nr.id) + '">Did it · +20</button>') + '<button class="link hswap" data-hopen="body-gym">Going to the gym instead</button>'
-    : nextGym ? '<span class="small">Today</span><div class="serif hh">Gym: ' + esc(nextGym.short || nextGym.id) + '</div><button class="btn solid big" data-hopen="body-gym">Open the session</button>' : '<div class="serif hh">Rest day</div>';
-  const ws = all("weights").filter(x => x.kg).sort((a,c) => String(a.date).localeCompare(String(c.date))), kg = ws[ws.length-1];
-  $("body-nums").innerHTML = [[wk.length + " of " + min, "sessions this week"], [kg ? kg.kg + " kg" : "–", kg ? "on " + fmt(kg.date) : "weight"]].concat(dl >= 0 ? [[dl === 0 ? "Today" : dl + " days", "to the 10K"]] : []).map(x => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join(""); }
+/* Health is three rings, his own B: train, eat, sleep (27 Dec 2026: "the health one is not that stimulating"). Close all three = the day is won, and B ticks itself on Home. */
+const MEALS = ["breakfast","lunch","dinner"], TES = [["train","Train","#ff8a5c",104],["eat","Eat","#ffd166",80],["sleep","Sleep","#8fb0ff",56]];
+const SESS = ["gym","run","padel"];
+function tes(d){ const f = get("fuel", d) || {}; return {train:all("wins").some(w => SESS.includes(w.key) && w.date === d) ? 1 : 0, eat:MEALS.filter(m => f[m]).length / 3, sleep:f.slept ? 1 : 0}; }
+const ringSvg = (v, big) => '<svg viewBox="-120 -120 240 240" aria-hidden="true">' + TES.map(([k,,c,r0]) => { const L = 2*Math.PI*r0; return '<circle r="' + r0 + '" fill="none" stroke="' + c + '" stroke-opacity=".16" stroke-width="' + (big ? 19 : 21) + '"/>' + (v[k] ? '<circle class="rg" r="' + r0 + '" fill="none" stroke="' + c + '" stroke-width="' + (big ? 19 : 21) + '" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + (L * (1 - v[k])).toFixed(1) + '" style="--L:' + L.toFixed(1) + '"/>' : ""); }).join("") + '</svg>';
+let heroSig = "";
+function bodyHero(b, gyms, wk, nextGym){ const t = todayIso(), r = get("meta","run"), v = tes(t), runs = all("wins").filter(x => x.key === "run" && x.run), n = TES.filter(x => v[x[0]] >= 1).length;
+  const w = r && r.plan ? r.plan[Math.max(0, r.plan.findIndex((x,i) => !r.plan[i+1] || r.plan[i+1].mon > t))] : null, nr = w && t <= r.race ? w.runs.find(x => !runs.some(y => y.run === x.id)) : null, pc = r && r.plan ? runPaces(r) : {}, dl = r ? daysTo(r.race) : -1;
+  if (n < 3 && get("wins", "daywon-" + t)){ del("wins", "daywon-" + t); if (/train|sleep/i.test(abz().b || "")) update("meta","abz",{done:""}); }
+  const sub = {train:v.train ? "done" : "today", eat:Math.round(v.eat*3) + " of 3 meals", sleep:v.sleep ? "slept well" : "last night"}, sig = JSON.stringify(v);
+  const html = '<div class="rings' + (n === 3 ? " won" : "") + '">' + ringSvg(v, true) + '<div class="rc"><b>' + (n === 3 ? "🔥" : n + "/3") + '</b></div></div><div class="rgh">' + (n === 3 ? "Day won." : n === 2 ? "One ring to go." : n === 1 ? "One closed. Keep going." : "Close your three.") + '</div>' +
+    '<div class="tesb">' + TES.map(([k,l,c]) => '<button type="button" data-tes="' + k + '" class="' + (v[k] >= 1 ? "on" : "") + '" style="--c:' + c + '"><b>' + l + '</b><span>' + sub[k] + '</span></button>').join("") + '</div>';
+  if (sig !== heroSig || !$("body-today").firstChild){ $("body-today").innerHTML = html; $("body-today").classList.toggle("fresh", route === "body"); heroSig = sig; }
+  const p0 = r && r.plan ? daysTo(r.plan[0].mon) : 0, prog = dl >= 0 && p0 < dl ? Math.max(0, Math.min(1, -p0 / (dl - p0))) : 1, X = 10 + prog*280, Y = x => 46 - 22*Math.sin((x-10)/280*Math.PI*2.2) - (x-10)/280*8, pts = a => Array.from({length:41}, (_,i) => 10 + i*a/40).map((x,i) => (i ? "L" : "M") + x.toFixed(1) + " " + Y(x).toFixed(1)).join("");
+  $("body-nums").innerHTML = dl < 0 ? "" : '<section class="panel road"><div class="roadh"><b>' + (dl === 0 ? "Race day" : dl + " days") + '</b><span>to the 10K · Sun 10 Jan</span></div><svg viewBox="0 0 310 86" aria-hidden="true"><path d="' + pts(280) + '" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/><path d="' + pts(prog*280) + '" fill="none" stroke="#ff8a5c" stroke-width="5" stroke-linecap="round"/><text x="296" y="' + (Y(290)-8).toFixed(0) + '" font-size="20" text-anchor="middle">🏁</text><text x="' + (-X).toFixed(0) + '" y="' + (Y(X)-6).toFixed(0) + '" font-size="24" text-anchor="middle" transform="scale(-1,1)">🏃</text></svg>' +
+    (nr && !v.train ? '<div class="nx"><span><b>' + esc(nr.t.replace(/, or a run club$/, "")) + '</b><span>' + esc(String(nr.d).replace(/\{(easy|tempo|fast|goal)\}/g, (_,k) => pc[k]).split(". ")[0].replace(/\.$/, "")) + '</span></span>' + (nr.tt || nr.race ? '<button class="btn solid" data-hopen="hr-run">Log time</button>' : '<button class="btn solid" data-run="' + esc(nr.id) + '">Did it</button>') + '</div>' : "") + '</section>'; }
+function wonCheck(){ const v = tes(todayIso()); if (v.train < 1 || v.eat < 1 || v.sleep < 1) return; const id = "daywon-" + todayIso(); if (get("wins", id)) return;
+  xpTick(id, true, {key:"daywon", label:"Day won: train, eat, sleep", xp:10}, $("body-today")); const z = abz(); if (/train|sleep/i.test(z.b || "") && z.done !== todayIso()) update("meta","abz",{done:todayIso()}); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-tes]"); if (!b) return; const k = b.dataset.tes, d = todayIso(), v = tes(d);
+  if (k === "train"){ if (v.train){ toast($("body-toast"), "Already in. Undo it under Run or Gym."); return; } $("trsheet").hidden = false; return; }
+  const cur = Object.assign({}, get("fuel", d) || {}, {date:d});
+  if (k === "sleep"){ cur.slept = !cur.slept; set("fuel", d, cur); xpTick("slept-" + d, cur.slept, {key:"slept", label:"Slept well", xp:5}, b); }
+  else { const m = MEALS.find(x => !cur[x]); if (m){ cur[m] = true; set("fuel", d, cur); xpTick("fuel-" + m + "-" + d, true, {key:"fuel", label:"Fuel · " + m[0].toUpperCase() + m.slice(1), xp:2}, b); toast($("body-toast"), m[0].toUpperCase() + m.slice(1) + " in.", () => { const c = Object.assign({}, get("fuel", d)); c[m] = false; set("fuel", d, c); xpTick("fuel-" + m + "-" + d, false, {}, null); }); } else { $("hr-food").open = true; $("hr-food").scrollIntoView({behavior:"smooth", block:"center"}); } }
+  wonCheck(); });
+$("trsheet").addEventListener("click", e => { if (e.target.id === "trsheet" || e.target.closest("[data-trx]")){ $("trsheet").hidden = true; return; } const b = e.target.closest("[data-trk]"); if (!b) return; $("trsheet").hidden = true;
+  if (b.dataset.trk === "log"){ $("body-gym").open = true; $("body-gym").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  const k = b.dataset.trk, nm = {gym:"Gym", run:"Run", padel:"Padel"}[k], wid = add("wins", {key:k, label:nm, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, $("body-today")); toast($("body-toast"), nm + " in. +20", () => del("wins", wid)); wonCheck(); });
 document.addEventListener("click", e => { const h = e.target.closest("[data-hopen]"); if (!h) return; const d = $(h.dataset.hopen); d.open = true; setTimeout(() => d.scrollIntoView({behavior:"smooth", block:"start"}), 40); });
 function renderBody(){
   renderRun();
   const b = get("meta","body") || {}, days = weekDays(), isos = days.map(localIso);
   const gyms = all("wins").filter(w => w.key === "gym" || w.key === "padel" || w.key === "run"), wk = gyms.filter(g => isos.includes(g.date));
   $("body-updated").textContent = b.updated ? "Updated " + b.updated : "";
-  $("body-week").innerHTML = days.map(d => { const di = localIso(d), g = wk.find(x => x.date === di); return '<div class="day' + (g ? " on" : "") + (di === todayIso() ? " today" : "") + '">' + d.toLocaleDateString("en-GB",{weekday:"short"}) + '<b>' + (g ? (g.key === "padel" ? "P" : g.key === "run" ? "R" : (g.session || "✓")) : d.getDate()) + '</b></div>'; }).join("");
+  $("body-week").innerHTML = days.map(d => { const di = localIso(d), fut = di > todayIso(); return '<div class="rday' + (di === todayIso() ? " today" : "") + (fut ? " fut" : "") + '">' + ringSvg(tes(di)) + '<span>' + d.toLocaleDateString("en-GB",{weekday:"narrow"}) + '</span></div>'; }).join("");
   const plan = b.plan || [], lastG = gyms.filter(g => g.session).sort((a,c) => String(c.at).localeCompare(String(a.at)))[0];
   let ni = plan.findIndex(p => p.id === (lastG ? lastG.session : b.lastSession)); ni = plan.length ? (ni + 1) % plan.length : -1;
   const sel = plan.find(p => p.id === pick) || plan[ni];
@@ -836,7 +854,7 @@ document.addEventListener("submit", async e => { if (e.target.id !== "insp-form"
 /* ---------- Cookie jar (29 Nov 2026, his ask from Goggins' Can't Hurt Me: open it, see every win) ---------- */
 const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Heart"};
 function cjList(){ return ((get("meta","cookies") || {}).list) || []; }
-function renderJar(){ const n = scraps().length; if ($("cj-count")) $("cj-count").textContent = n + (n === 1 ? " cookie" : " cookies") + " inside · tap to open"; }
+function renderJar(){ if ($("cj-count")) $("cj-count").textContent = "tap to open"; }
 let cjOrder = [], cjI = 0;
 function cjShow(){ const L = scraps(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
   if (cjI >= cjOrder.length){ cjOrder = L.map((_,i) => i).sort(() => Math.random() - .5); cjI = 0; }
@@ -845,7 +863,7 @@ function cjShow(){ const L = scraps(); if (!L.length){ $("cj-card").innerHTML = 
   c.classList.remove("in"); void c.offsetWidth; c.classList.add("in"); }
 function cjBurst(){ const b = $("cj-burst"); b.innerHTML = Array.from({length:9}, (_,i) => '<i style="--dx:' + Math.round((Math.random()-.5)*260) + 'px;--dy:' + Math.round(-90 - Math.random()*170) + 'px;--r:' + Math.round(Math.random()*540) + 'deg;animation-delay:' + (i*40) + 'ms">🍪</i>').join(""); }
 function cjRenderAll(){ const L = scraps();
-  $("cj-list").innerHTML = '<div class="lab"><span>Every win</span><span>' + L.length + '</span></div>' + L.map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
+  $("cj-list").innerHTML = '<div class="lab"><span>Every win</span></div>' + L.map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
     '<form class="g" id="cj-form" autocomplete="off" style="margin-top:12px"><input class="field" id="cj-t" placeholder="A win worth keeping" aria-label="New cookie"><select class="field" id="cj-a" aria-label="Area" style="max-width:110px">' + Object.entries(CJ_TAG).map(([k,v]) => '<option value="' + k + '">' + v + '</option>').join("") + '</select><button class="btn solid" type="submit">Add · +5</button></form>'; }
 $("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
 $("cj-next").addEventListener("click", () => { cjBurst(); cjShow(); });
@@ -1162,11 +1180,10 @@ function renderFront(){
   // Four tiles
   const td = tonightDoc(), br = ((get("daily", todayIso()) || {}).breath || 0) >= 1, sc = scraps(), pie = pies(), lp = pie[0], low = lp ? pieLow(lp) : null, off = otSum(), run = otCfg().start;
   const four = [
-    '<button class="tile3' + (br ? " ok" : "") + '" id="home-breathe2"><div class="hd"><span>Morning</span><span>' + (br ? "✓" : "›") + '</span></div><div><div class="n">Breathe</div><div class="small">' + (br ? "done today" : mmss(brWeek().target) + ", then one line") + '</div></div></button>',
-    '<a class="tile3 eve priv' + (td.done ? " ok" : "") + '" href="#tonight"><div class="hd"><span>Evening</span><span>' + (td.done ? "✓" : "›") + '</span></div><div><div class="n">Tonight</div><div class="small">' + (td.done ? "saved" : "wins, thanks, who I'll be") + '</div></div></a>',
-    '<a class="tile3" href="#wins"><div class="hd"><span>Wins</span><span>›</span></div><div><div class="n">' + sc.length + '</div><div class="small clip">' + esc(sc[0] ? sc[0].t : "your scrapbook") + '</div></div></a>',
+    '<a class="tnbar priv' + (td.done ? " ok" : "") + '" href="#tonight"><span><b>Tonight</b><span class="small">' + (td.done ? "saved" : "wins, thanks, who I'll be") + '</span></span><i>' + (td.done ? "✓" : "🌙") + '</i></a>',
+    '<button class="offrow brrow' + (br ? " ok" : "") + '" id="home-breathe2"><span>🌬️ Breathe</span><b>' + (br ? "done today ✓" : mmss(brWeek().target) + " ›") + '</b></button>',
+    '<a class="tile3 wintile" href="#wins"><span class="jarart">' + JAR + '</span><div class="n">Wins</div></a>',
     '<a class="tile3 priv" href="#pie"><div class="hd"><span>Pie of life</span><span>›</span></div><div><div class="n">' + (lp ? pieAvg(lp) : "Score it") + '</div><div class="small">' + (low ? "thinnest: " + esc(low[1].toLowerCase()) : "one minute") + '</div></div></a>'];
-  if (new Date().getHours() >= 18 || new Date().getHours() < DAY_START_H) four.unshift(four.splice(1,1)[0]);  // evening: Tonight first
   $("home-day").innerHTML = four.slice(0,2).join(""); $("home-four").innerHTML = four.slice(2).join("") + '<button class="offrow" id="home-offgo"><span>📵 Offline this week</span><b>' + (run ? "running now" : (off ? otTxt(off) : "0h") + " of " + otGoal() + "h") + ' ›</b></button>';
 }
 document.addEventListener("click", e => {
@@ -1193,7 +1210,7 @@ function padLook(){ $("drop-kinds").hidden = !!padS.card; $("pad-bar").hidden = 
 function padFit(){ const v = window.visualViewport, p = $("pad"); if (!v || p.hidden) return; p.style.height = v.height + "px"; p.style.top = v.offsetTop + "px"; }
 if (window.visualViewport){ visualViewport.addEventListener("resize", padFit); visualViewport.addEventListener("scroll", padFit); }
 function padOpen(o){ padS = o; if (o.kind) dropKind = o.kind; if (!o.card) renderFront(); padLook(); $("pad").hidden = false; document.body.classList.add("padon"); $("pad-toast").textContent = ""; const t = $("drop-t"); t.value = ls(padKey()) || ""; padFit(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
-function padClose(){ if (rec) rec.stop(); $("drop-t").blur(); $("pad").hidden = true; document.body.classList.remove("padon"); }
+function padClose(){ if (rec) rec.stop(); $("drop-t").blur(); $("pad").hidden = true; document.body.classList.remove("padon"); if (padS && padS.book) dropClear(); }
 $("drop-t").addEventListener("input", () => ls(padKey(), $("drop-t").value));
 function dropClear(){ if (dropUrl) URL.revokeObjectURL(dropUrl); dropBlob = null; dropFt = ""; dropUrl = ""; $("drop-img").value = ""; $("drop-prev").hidden = true; $("drop-prev").innerHTML = ""; }
 function dropShow(){ dropUrl = URL.createObjectURL(dropBlob); $("drop-prev").hidden = false; $("drop-prev").innerHTML = (dropFt === "aud" ? '<audio controls src="' + dropUrl + '"></audio>' : '<img alt="" src="' + dropUrl + '">') + '<button type="button" class="x" id="drop-x" aria-label="Remove">×</button>'; }
@@ -1208,26 +1225,54 @@ async function dropUpload(){ if (!dropBlob) return ""; if (!sb) return await new
   const ext = dropFt === "img" ? "jpg" : /webm/.test(dropBlob.type) ? "webm" : "m4a", p = todayIso() + "/" + rid() + "." + ext, r = await sb.storage.from("drops").upload(p, dropBlob, {contentType:dropBlob.type || "application/octet-stream"}); if (r.error) throw r.error; return p; }
 $("drop-form").addEventListener("submit", async e => { e.preventDefault(); if (dropBusy) return; if (rec){ rec.stop(); return; } let t = $("drop-t").value.trim(); if (!t && !dropBlob) return;
   if (padS.card){ thinkSave(padS.card, t); ls(padKey(), ""); $("drop-t").value = ""; padClose(); return; }
-  const kind = dropKind, ft = dropFt, P = $("pad-toast"), T = route === "think" ? $("think-toast") : $("drop-toast"); let file = ""; dropBusy = true;
+  const book = !!padS.book, kind = dropKind, ft = dropFt, P = $("pad-toast"), T = route === "wins" ? $("sc-toast") : route === "think" ? $("think-toast") : $("drop-toast"); let file = ""; dropBusy = true;
   try{ if (dropBlob){ P.textContent = "Saving…"; file = await dropUpload(); } }catch(err){ dropBusy = false; P.textContent = "No signal for the file. It's still here, tap Save again."; return; }
   dropBusy = false; const x = file ? {file, ft} : {}, name = t || (ft === "aud" ? "Voice note" : "Photo"); $("drop-t").value = ""; ls(padKey(), ""); dropClear(); padClose();
   if (kind === "todo"){ const ids = (file ? [name] : name.split("\n").map(s => s.replace(/^[-•*]\s*/, "").trim()).filter(Boolean)).map(s => add("admin", Object.assign({t:s, w:"Dropped on Home", state:"you", order:-Date.now()/1e9, date:"", due:"", g:"Other", src:"drop", at:nowIso()}, x))); toast(T, ids.length > 1 ? ids.length + " on your list." : "On your list.", () => ids.forEach(i => del("admin", i))); }
   else if (kind === "note"){ const id = add("thoughts", Object.assign({t:name, at:nowIso(), date:todayIso(), thread:"", src:"app"}, x)); toast(T, "Kept in Think.", () => del("thoughts", id)); }
-  else if (kind === "win"){ const id = add("scraps", Object.assign({t:name, date:todayIso(), at:nowIso()}, x)); xpTick("scrap-" + id, true, {key:"scrap", label:"Win · " + name.slice(0,40), xp:5}, $("drop-form")); toast(T, "In your scrapbook. +5", () => { del("scraps", id); xpTick("scrap-" + id, false, {}, null); }); }
+  else if (kind === "win"){ const id = add("scraps", Object.assign({t:book && !t ? "A good one" : name, date:todayIso(), at:nowIso()}, book ? {show:true} : {}, x)); if (book) bkI = 2; xpTick("scrap-" + id, true, {key:"scrap", label:"Win · " + name.slice(0,40), xp:5}, $("drop-form")); toast(T, "In your scrapbook. +5", () => { del("scraps", id); xpTick("scrap-" + id, false, {}, null); }); }
   else { const ids = (file ? [name] : name.split(/[,\n]/).map(s => s.trim()).filter(Boolean)).filter(s => !shopHas(s)).map(s => add("shop", Object.assign({t:s, done:false, at:nowIso()}, x))); toast(T, "On the shopping list.", () => ids.forEach(i => del("shop", i))); } });
 
+const JAR = '<svg viewBox="0 0 120 140" aria-hidden="true"><g class="jlid"><rect x="28" y="6" width="64" height="16" rx="5" fill="#c98a4b"/><rect x="34" y="2" width="52" height="7" rx="3" fill="#e0a868"/></g><path d="M30 24h60v8c10 6 16 16 16 30v52c0 12-8 20-20 20H34c-12 0-20-8-20-20V62c0-14 6-24 16-30z" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/><g class="jck"><circle cx="40" cy="112" r="13" fill="#d49a5a"/><circle cx="66" cy="114" r="13" fill="#c78b4c"/><circle cx="88" cy="110" r="12" fill="#d8a263"/><circle cx="52" cy="90" r="13" fill="#cf9455"/><circle cx="78" cy="88" r="12" fill="#d49a5a"/><circle cx="64" cy="68" r="12" fill="#c98e50"/><g fill="#5a3214"><circle cx="36" cy="108" r="2.2"/><circle cx="44" cy="116" r="2"/><circle cx="62" cy="110" r="2.2"/><circle cx="70" cy="118" r="2"/><circle cx="86" cy="106" r="2"/><circle cx="91" cy="114" r="2"/><circle cx="48" cy="86" r="2.2"/><circle cx="56" cy="94" r="2"/><circle cx="75" cy="84" r="2"/><circle cx="81" cy="92" r="2"/><circle cx="60" cy="65" r="2"/><circle cx="68" cy="71" r="2"/></g></g></svg>';
 /* ---------- Wins scrapbook ---------- */
 // Cookie jar entries carry loose dates ("29 Nov", "Oct", "since Oct"); all of them are from the 2026 season or later.
 function cookieIso(x){ if (x.at) return localIso(new Date(x.at)); const m = String(x.d || "").toLowerCase().match(/(\d{1,2})?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); return m ? "2026-" + pad(MON3.indexOf(m[2]) + 1) + "-" + pad(Number(m[1]) || 1) : "2026-10-01"; }
 function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show}))).filter(x => !showing() || x.show).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
 // One jar (27 Dec 2026, his ask: "win jar should always update fast"): scraps and cookies are the same list everywhere, and every one can be deleted.
 const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
-let scMonth = "";
-function renderWins(){ const S = scraps(), ms = [...new Set(S.map(x => x.date.slice(0,7)))]; if (!ms.includes(scMonth)) scMonth = ms[0] || ""; const L = S.filter(x => x.date.slice(0,7) === scMonth);
-  $("sc-count").textContent = S.length + " kept"; const mn = m => MONTHS[Number(m.slice(5)) - 1];
-  $("sc-months").innerHTML = ms.map(m => '<button class="chip' + (m === scMonth ? " on" : "") + '" data-scm="' + m + '">' + mn(m) + '<span>' + S.filter(x => x.date.slice(0,7) === m).length + '</span></button>').join("");
-  $("sc-page").innerHTML = L.length ? '<section class="scpage"><h2>' + mn(scMonth) + '</h2><div class="scgrid">' + L.map((x,i) => '<article class="scrap s' + (i % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + winX(x) + '</small></article>').join("") + '</div></section><div class="toast" id="sc-toast" aria-live="polite"></div>' : '<div class="empty">Your first win goes here.</div>'; }
-document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ scMonth = m.dataset.scm; renderWins(); hydrateFiles(); return; }
+/* The scrapbook turns like a real one (27 Dec 2026, his ask: "like the video where he turns the pages"). A cover, one month after the other, a free spot for his own photo.
+   Shows only what he'd happily talk about: anything marked show:false (money, love, Dad) lives in the cookie jar on Think. */
+let bkI = 0, bkN = 0, bkMonths = [];
+const bookList = () => scraps().filter(x => x.show !== false), mName = m => MONTHS[Number(m.slice(5)) - 1];
+function bookPages(){ const S = bookList(), out = [{k:"cover"}, {k:"add"}]; bkMonths = [];
+  [...new Set(S.map(x => x.date.slice(0,7)))].forEach(m => { bkMonths.push([m, out.length]); let cur = null, w = 9;
+    S.filter(x => x.date.slice(0,7) === m).forEach(x => { const s = x.file ? 2 : 1; if (w + s > 4){ cur = {k:"page", m, L:[], first:!cur}; out.push(cur); w = 0; } cur.L.push(x); w += s; }); });
+  out.push({k:"end"}); return out; }
+const FREE = '<button type="button" class="scrap free" data-bkadd="1"><span class="fr"><i>+</i></span><b>Your photo here</b><p>A place, a person, a good day</p></button>';
+function pageHtml(p, i){ const sc = (x,n) => '<article class="scrap s' + (n % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + winX(x) + '</small></article>';
+  return p.k === "cover" ? '<div class="cv"><i class="cvt"></i><span>Anton</span><b>The good<br>stuff</b><span>swipe to open</span></div>' : p.k === "add" ? '<h2>Stick one in</h2>' + FREE : p.k === "end" ? '<div class="endp"><b>To be continued</b></div>'
+    : '<h2>' + (p.first ? mName(p.m) : "") + '</h2><div class="scgrid">' + p.L.map((x,n) => sc(x, n + i)).join("") + '</div>'; }
+let bkSig = "";
+function renderWins(){ const P = bookPages(); bkN = P.length; bkI = Math.min(bkI, bkN - 1); const sig = JSON.stringify(P);
+  if (sig !== bkSig || !$("sc-page").firstChild){ bkSig = sig; $("sc-page").innerHTML = P.map((p,i) => '<section class="leaf ' + p.k + '" style="z-index:' + (bkN - i) + '">' + pageHtml(p,i) + '<i class="shade"></i></section>').join(""); }
+  bkPaint(); }
+function bkPaint(){ const L = document.querySelectorAll("#sc-page .leaf"); L.forEach((x,i) => { x.style.transition = ""; x.style.transform = ""; x.style.setProperty("--sh", 0); x.classList.toggle("turned", i < bkI); x.classList.toggle("far", i > bkI + 1 || i < bkI - 1); x.inert = i !== bkI; });
+  const cur = bkMonths.filter(m => m[1] <= bkI).pop(); $("sc-months").innerHTML = bkMonths.map(([m]) => '<button class="chip' + (cur && cur[0] === m ? " on" : "") + '" data-scm="' + m + '">' + mName(m) + '</button>').join("");
+  $("bk-prev").disabled = bkI === 0; $("bk-next").disabled = bkI >= bkN - 1; }
+function bkGo(i){ i = Math.max(0, Math.min(bkN - 1, i)); if (i === bkI) { bkPaint(); return; } bkI = i; bkPaint(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
+$("bk-prev").addEventListener("click", () => bkGo(bkI - 1)); $("bk-next").addEventListener("click", () => bkGo(bkI + 1));
+/* The page follows the finger, then falls to one side. */
+let bkT = null, bkMoved = false;
+$("sc-page").addEventListener("touchstart", e => { bkMoved = false; bkT = e.touches.length === 1 ? {x:e.touches[0].clientX, y:e.touches[0].clientY, dx:0, on:false} : null; }, {passive:true});
+$("sc-page").addEventListener("touchmove", e => { if (!bkT) return; const dx = e.touches[0].clientX - bkT.x, dy = e.touches[0].clientY - bkT.y;
+  if (!bkT.on){ if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)){ bkT = null; return; } if (Math.abs(dx) < 8) return; bkT.on = bkMoved = true; }
+  e.preventDefault(); bkT.dx = dx; const L = document.querySelectorAll("#sc-page .leaf"), wd = $("sc-page").offsetWidth, el = dx < 0 ? (bkI < bkN - 1 ? L[bkI] : null) : (bkI > 0 ? L[bkI - 1] : null); if (!el) return;
+  const a = dx < 0 ? Math.max(-178, dx / wd * 190) : Math.min(0, -178 + dx / wd * 190); el.style.transition = "none"; el.style.transform = "rotateY(" + a + "deg)"; el.style.setProperty("--sh", Math.min(.4, Math.abs(a) / 300)); }, {passive:false});
+["touchend","touchcancel"].forEach(ev => $("sc-page").addEventListener(ev, () => { if (!bkT) return; const dx = bkT.on ? bkT.dx : 0; bkT = null; if (dx < -50) bkGo(bkI + 1); else if (dx > 50) bkGo(bkI - 1); else if (dx) bkPaint(); }));
+$("sc-page").addEventListener("click", e => { if (bkMoved){ bkMoved = false; return; } if (e.target.closest("[data-bkadd]")) $("bk-img").click(); else if (e.target.closest(".cover")) bkGo(1); });
+$("bk-add").addEventListener("click", () => $("bk-img").click());
+$("bk-img").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try{ const b = await shrink(f); dropClear(); dropBlob = b; dropFt = "img"; dropShow(); padOpen({kind:"win", book:true}); }catch(err){ toast($("sc-toast"), "Couldn't read that photo."); } });
+document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ const h = bkMonths.find(x => x[0] === m.dataset.scm); if (h) bkGo(h[1]); return; }
   const x = e.target.closest("[data-scx],[data-cjx]"); if (!x) return; const inJar = !!x.closest("#cj-list"); let undo;
   if (x.dataset.scx){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); undo = () => set("scraps", id, keep); }
   else { const old = cjList(), at = old.findIndex(c => c.t === x.dataset.cjx); if (at < 0) return; const c = old[at]; set("meta","cookies",{list:old.filter((_,i) => i !== at)}); undo = () => { const L = cjList().slice(); L.splice(at, 0, c); set("meta","cookies",{list:L}); }; }
