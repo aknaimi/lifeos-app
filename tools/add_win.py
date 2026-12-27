@@ -1,6 +1,6 @@
 """Put a win in the jar right away (27 Dec 2026, his ask: "win jar should always update fast").
 Usage: add_win.py "<win, under 10 words>" ["<one line why it counts>"] [--date YYYY-MM-DD] [--show]
---show = fine for anyone to see in private view (never money or love).
+--show = goes in the Wins scrapbook (never money or love); without it, only the cookie jar on Think.
 A win he deleted never comes back: every title added is remembered in meta/winsAdded."""
 import argparse, datetime as dt, json, re, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent)); import lifeos

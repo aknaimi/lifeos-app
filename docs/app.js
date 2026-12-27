@@ -91,13 +91,10 @@ function live(){
 const VIEWS = ["home","gravity","tonight","body","money","think","people","wish","admin","wins","pie"];
 const TAB_OF = {tonight:"home", gravity:"home", wish:"people", wins:"home", pie:"home"};
 let route = "home";
-/* ---------- PIN and private view (27 Dec 2026, his ask: show the app to people, Money only with a code) ----------
-   The PIN is his: he picks it in the app, meta/lock holds only a salted hash. It stops someone holding the phone, nothing more.
-   Private view (this phone only): Money, Think, To do, Tonight and anything marked .priv disappear until the PIN is typed. Wins show only when marked show:true. */
-const SHOW_OK = ["home","body","wins","people"];
-const showing = () => ls("lifeos-show") === true;
+/* ---------- PIN (27 Dec 2026, his ask: Money only with a code) ----------
+   The PIN is his: he picks it in the app, meta/lock holds only a salted hash. It stops someone holding the phone, nothing more. */
 let moneyOpen = false, lockWhy = "", lockBuf = "", lockFirst = "", lockMode = "ask", lockMsg = "", pulled = false, filePick = 0;
-document.body.classList.toggle("showing", showing());
+try { localStorage.removeItem("lifeos-show"); } catch(e){} // private view removed 27 Dec 2026: the eye confused more than it helped
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("");
 async function pinHash(pin, salt){ const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]); return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:new TextEncoder().encode(salt), iterations:200000}, k, 256)); }
 const lockDoc = () => { const d = get("meta","lock"); return d && d.hash ? d : null; };
@@ -105,13 +102,12 @@ function lockOpen(why){ lockWhy = why; lockBuf = ""; lockFirst = ""; lockMsg = "
 function lockClose(){ lockWhy = ""; lockBuf = ""; $("lock").hidden = true; document.body.classList.remove("padon"); }
 function lockDraw(){ if (!lockWhy) return; const wait = lockMode === "new" && sb && session && !pulled;
   if (lockMode === "new" && lockDoc() && lockWhy !== "change" && !lockFirst) lockMode = "ask";
-  $("lock-h").textContent = lockMode === "new" ? (lockFirst ? "Once more" : "Choose a PIN") : lockMode === "old" ? "Your PIN now" : lockMode === "pass" ? "Reset your PIN" : lockWhy === "leave" ? "Life OS" : "Money";
+  $("lock-h").textContent = lockMode === "new" ? (lockFirst ? "Once more" : "Choose a PIN") : lockMode === "old" ? "Your PIN now" : lockMode === "pass" ? "Reset your PIN" : "Money";
   $("lock-s").textContent = lockMsg || (wait ? "One second, getting your data." : lockMode === "new" ? (lockFirst ? "Type the same four digits" : "Four digits only you know") : lockMode === "pass" ? "Your sign-in password proves it's you" : "Type your PIN");
   [...$("lock-dots").children].forEach((d,i) => d.classList.toggle("on", i < lockBuf.length));
   $("lock-dots").hidden = $("lock-keys").hidden = lockMode === "pass"; $("lock-form").hidden = lockMode !== "pass"; $("lock-forgot").hidden = lockMode === "new" || lockMode === "pass" || !sb;
   $("lock-keys").innerHTML = [1,2,3,4,5,6,7,8,9,"Cancel",0,"⌫"].map(k => '<button type="button" data-lk="' + k + '"' + (typeof k === "string" ? ' class="t"' : "") + (wait && k !== "Cancel" ? " disabled" : "") + (k === "⌫" ? ' aria-label="Delete"' : "") + '>' + k + '</button>').join(""); }
-function lockDone(){ const why = lockWhy; lockClose(); if (why === "money"){ moneyOpen = true; show(); } else if (why === "leave"){ ls("lifeos-show", false); document.body.classList.remove("showing"); show(); } else if (why === "show") showOn(); else if (why === "change"){ moneyOpen = true; show(); } }
-function showOn(){ ls("lifeos-show", true); document.body.classList.add("showing"); moneyOpen = false; document.querySelectorAll(".toast").forEach(x => { x.textContent = ""; }); location.hash = "#home"; show(); }
+function lockDone(){ const why = lockWhy; lockClose(); if (why === "money"){ moneyOpen = true; show(); } else if (why === "change"){ moneyOpen = true; show(); } }
 function lockShake(m){ lockBuf = ""; lockMsg = m; $("lock-dots").classList.remove("no"); void $("lock-dots").offsetWidth; $("lock-dots").classList.add("no"); lockDraw(); }
 async function lockFull(){ const pin = lockBuf;
   if (lockMode === "new"){ if (!lockFirst){ lockFirst = pin; lockBuf = ""; lockMsg = ""; lockDraw(); return; }
@@ -129,7 +125,6 @@ $("lock-form").addEventListener("submit", async e => { e.preventDefault(); const
   const r = await sb.auth.signInWithPassword({email:session.user.email, password:p}); if (r.error){ lockMsg = "That password didn't work."; lockDraw(); return; }
   ls("lifeos-tries", {n:0, until:0}); lockMode = "new"; lockFirst = ""; lockBuf = ""; lockMsg = ""; lockDraw(); });
 $("mo-pin").addEventListener("click", () => lockOpen("change"));
-$("home-eye").addEventListener("click", () => { if (showing()) lockOpen("leave"); else if (lockDoc()) showOn(); else lockOpen("show"); });
 document.addEventListener("click", e => { if (e.target.closest('input[type="file"], label')) filePick = Date.now(); }, true);
 document.addEventListener("visibilitychange", () => { if (document.hidden && moneyOpen && Date.now() - filePick > 120000){ moneyOpen = false; show(); } });
 function show(){
@@ -138,7 +133,6 @@ function show(){
   const authed = !!(sb ? (session || offlineOk) : true);
   $("v-login").hidden = authed;
   $("tabs").hidden = !authed;
-  if (showing() && !SHOW_OK.includes(route)){ route = "home"; history.replaceState(null, "", "#home"); }
   if (route !== "money") moneyOpen = false;
   const locked = authed && route === "money" && !moneyOpen;
   VIEWS.forEach(v => { $("v-" + v).hidden = !authed || v !== route || (v === "money" && locked); });
@@ -978,7 +972,7 @@ function renderPeople(){
   { const n0 = ps[0], bd = $("pe-bday"); $("pe-bnext").textContent = n0 ? "Next: " + n0.name + " · " + inText(n0.days).toLowerCase() : "";
     if (!bd.dataset.init){ bd.dataset.init = 1; bd.open = localStorage.getItem("lo-bday") !== "0"; bd.addEventListener("toggle", () => localStorage.setItem("lo-bday", bd.open ? "1" : "0")); } }
   $("pe-next").innerHTML = ps.slice(0,5).map(p => { const ideas = openGifts().filter(g => g.who.toLowerCase() === p.name.toLowerCase());
-    return '<div class="row" data-bedit="' + esc(p.name) + '" role="button" tabindex="0"><span class="t">' + esc(p.name) + '<span>birthday' + (showing() ? "" : ideas.length ? " · idea: " + esc(ideas[0].t) : p.days <= 14 ? " · a message or a gift?" : "") + '</span></span><span class="' + (p.days <= 7 ? "warn" : "small") + '">' + esc(p.days < 7 ? inShort(p.days) + " " + p.next.getDate() : p.next.getDate() + " " + MONTHS[p.next.getMonth()].slice(0,3)) + '</span></div>'; }).join("") || '<div class="empty">Birthdays show here after the first sync.</div>';
+    return '<div class="row" data-bedit="' + esc(p.name) + '" role="button" tabindex="0"><span class="t">' + esc(p.name) + '<span>birthday' + (ideas.length ? " · idea: " + esc(ideas[0].t) : p.days <= 14 ? " · a message or a gift?" : "") + '</span></span><span class="' + (p.days <= 7 ? "warn" : "small") + '">' + esc(p.days < 7 ? inShort(p.days) + " " + p.next.getDate() : p.next.getDate() + " " + MONTHS[p.next.getMonth()].slice(0,3)) + '</span></div>'; }).join("") || '<div class="empty">Birthdays show here after the first sync.</div>';
   const lastCall = all("wins").filter(w => w.key === "call" || w.key === "text" || w.key === "family").sort((a,c) => String(c.at).localeCompare(String(a.at)))[0];
   $("pe-callLast").textContent = lastCall ? "last one logged " + fmt(lastCall.date) : "nothing logged yet";
   const open = openGifts(), done = all("giftIdeas").filter(g => g.given || g.bought).sort((a,b) => String(b.boughtAt || b.givenAt || "").localeCompare(String(a.boughtAt || a.givenAt || ""))).slice(0,6);
@@ -1006,7 +1000,7 @@ $("bday-month").innerHTML = '<option value="">Month</option>' + MONTHS.map((m,i)
 $("bd-day").innerHTML = $("bday-day").innerHTML; $("bd-month").innerHTML = MONTHS.map((m,i) => '<option value="' + (i+1) + '">' + m + "</option>").join("");
 let bdName = "";
 document.addEventListener("click", e => {
-  const be = e.target.closest("[data-bedit]"); if (be && !showing()){ const p = people().find(x => x.name === be.dataset.bedit); if (!p) return; bdName = p.name; $("bd-name").value = p.name; $("bd-day").value = p.d; $("bd-month").value = p.m; $("bd-toast").textContent = ""; $("bdsheet").hidden = false; return; }
+  const be = e.target.closest("[data-bedit]"); if (be){ const p = people().find(x => x.name === be.dataset.bedit); if (!p) return; bdName = p.name; $("bd-name").value = p.name; $("bd-day").value = p.d; $("bd-month").value = p.m; $("bd-toast").textContent = ""; $("bdsheet").hidden = false; return; }
   if (e.target.id === "bdsheet" || e.target.id === "bd-close"){ $("bdsheet").hidden = true; return; }
   if (e.target.id === "bd-del"){ const n = bdName, P = get("meta","people") || {}, hidden = (P.hidden || []).concat([n]); update("meta","people",{hidden}); $("bdsheet").hidden = true; toast($("pe-callToast"), "Removed " + esc(n) + ".", () => update("meta","people",{hidden:hidden.filter(x => x !== n)})); return; }
   const dw = e.target.closest("[data-dw]"); if (dw){ logWin(({date:{key:"date", label:"Date", xp:100}, run:{key:"run", label:"Run club", xp:10}, event:{key:"event", label:"Event attended", xp:20}})[dw.dataset.dw] || {key:"opener", label:"Talked to someone new", xp:20}, $("pe-callToast"), dw); }
@@ -1216,7 +1210,7 @@ $("zsheet").addEventListener("click", e => { if (e.target.id === "zsheet") $("zs
 $("zsheet-save").addEventListener("click", () => { const old = abz(), b = $("z-b").value.trim(); update("meta","abz",{z:$("z-z").value.trim(), a:$("z-a").value.trim(), b, done:b === old.b ? (old.done || "") : "", at:nowIso(), past:b !== old.b && old.b ? [{b:old.b, at:old.at || ""}].concat(old.past || []).slice(0,60) : (old.past || [])}); $("zsheet").hidden = true; });
 /* The pad. padS.card = a Think card being answered; otherwise the four kinds. What he typed is kept on this phone until he saves it. */
 let padS = {};
-const padKey = () => "lifeos-draft" + (showing() ? "-show" : "") + (padS.card ? "-" + padS.card : "");
+const padKey = () => "lifeos-draft" + (padS.card ? "-" + padS.card : "");
 function padLook(){ $("drop-kinds").hidden = !!padS.card; $("pad-bar").hidden = !!padS.card; $("pad-q").hidden = !padS.q; $("pad-q").textContent = padS.q || ""; $("pad-h").textContent = "";
   $("drop-t").placeholder = padS.card ? "Start anywhere" : {todo:"What needs doing? One per line", note:"What's on your mind?", win:"What went well?", buy:"What to buy? One per line"}[dropKind]; }
 function padFit(){ const v = window.visualViewport, p = $("pad"); if (!v || p.hidden) return; p.style.height = v.height + "px"; p.style.top = v.offsetTop + "px"; }
@@ -1249,7 +1243,7 @@ const JAR = '<svg viewBox="0 0 120 140" aria-hidden="true"><g class="jlid"><rect
 /* ---------- Wins scrapbook ---------- */
 // Cookie jar entries carry loose dates ("29 Nov", "Oct", "since Oct"); all of them are from the 2026 season or later.
 function cookieIso(x){ if (x.at) return localIso(new Date(x.at)); const m = String(x.d || "").toLowerCase().match(/(\d{1,2})?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); return m ? "2026-" + pad(MON3.indexOf(m[2]) + 1) + "-" + pad(Number(m[1]) || 1) : "2026-10-01"; }
-function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show}))).filter(x => !showing() || x.show).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
+function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show}))).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
 // One jar (27 Dec 2026, his ask: "win jar should always update fast"): scraps and cookies are the same list everywhere, and every one can be deleted.
 const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
 /* The scrapbook turns like a real one (27 Dec 2026, his ask: "like the video where he turns the pages"). A cover, one month after the other, a free spot for his own photo.

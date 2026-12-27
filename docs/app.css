@@ -747,12 +747,7 @@ summary.hrow .rs::after{content:"›";display:inline-block;margin-left:10px;tran
 .lkeys button:active{background:rgba(255,255,255,.28)}.lkeys button.t{background:none;font-size:16px}
 #lock-form{margin:22px 0}
 /* private view */
-.topr{display:flex;align-items:center;gap:6px}.eye{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
-.eye svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6}
-.showing .eye{color:var(--glow)}
-.showing .priv,.showing #home-abz,.showing #home-line,.showing #home-today,.showing #home-wrapped,.showing .edt,.showing .tabs a[data-tab="money"],.showing .tabs a[data-tab="think"],.showing .tabs a[data-tab="admin"],.showing #sc-page .x{display:none!important}
-.showing .tabs nav{grid-template-columns:repeat(3,minmax(0,1fr))}
-.showing #home-day .tile3,.showing #home-four .tile3{grid-column:1/-1}
+.topr{display:flex;align-items:center;gap:6px}
 @media (prefers-reduced-motion:reduce){.pad,.ldots.no{animation:none}}
 
 /* ---------- 27 Dec 2026, round three: scrapbook that turns, three rings, wide Tonight ---------- */
