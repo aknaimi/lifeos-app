@@ -288,6 +288,9 @@ function levelInfo(xp){
   return {levels, cur, nxt};
 }
 function tonightDoc(d){ return get("tonight", d || todayIso()) || {}; }
+/* The tired test (27 Dec 2026, his ask: "if I was super tired, would I still fill this out?"). Anything he does daily shrinks after two missed
+   days in a row and grows one size back after three in a row. Worked out from what he logged, so there is nothing to set. Returns {i: size, to: days left until it grows}. */
+function ramp(did, top){ let i = top, miss = 0, run = 0; for (let k = 45; k >= 1; k--){ if (did(addDays(todayIso(), -k))){ miss = 0; if (i < top && ++run >= 3){ i++; run = 0; } } else { run = 0; if (++miss >= 2) i = 0; } } return {i, to:i < top ? 3 - run : 0}; }
 function tonightDays(){ return all("tonight").filter(t => t.done).map(t => t.id).sort(); }
 function wakeUntil(){ return home().wakeUntil || ""; }
 
@@ -414,13 +417,15 @@ function brTone(kind, sec){ if (!brAC || !brCfg().snd) return; const t0 = brAC.c
   else if (kind === "out") tone(294, 196, t0, sec, 0.10);
   else if (kind === "hold") tone(440, 440, t0, 0.35, 0.03);
   else if (kind === "end"){ tone(523, 523, t0, 2.2, 0.12); tone(784, 784, t0 + 0.25, 2.2, 0.08); } }
+// Same rule here: one minute when he's been away, two, then the week's full target.
+const brNow = () => [1, Math.min(2, brWeek().target), brWeek().target][ramp(d => ((get("daily", d) || {}).breath || 0) >= 1, 2).i];
 function brPick(){ const c = brCfg(), bw = brWeek();
-  $("br-week").innerHTML = bw.started ? "This week: <b>" + mmss(bw.target) + "</b> a morning · " + bw.days + " of 5 mornings" + (bw.last ? (bw.last.passed ? " · up 10% from last week" : " · holding, last week was " + bw.last.days + " of 5") : "") : "Starts Mon 30 Nov at 3 minutes a morning. 5 mornings in a week, and it goes up 10%.";
+  $("br-week").innerHTML = brNow() < bw.target ? "Small on purpose: <b>" + mmss(brNow()) + "</b>. Three days in a row and it grows." : bw.started ? "This week: <b>" + mmss(bw.target) + "</b> a morning · " + bw.days + " of 5 mornings" + (bw.last ? (bw.last.passed ? " · up 10% from last week" : " · holding, last week was " + bw.last.days + " of 5") : "") : "Starts Mon 30 Nov at 3 minutes a morning. 5 mornings in a week, and it goes up 10%.";
   $("br-pats").innerHTML = Object.entries(BR_PAT).map(([k,v]) => '<button class="chip' + (c.p === k ? " on" : "") + '" data-brp="' + k + '"><b>' + v.n + '</b><span class="small"> ' + v.d + '</span></button>').join("");
-  $("br-mins").innerHTML = '<button class="chip' + (c.m === "wk" ? " on" : "") + '" data-brm="wk">This week · ' + mmss(bw.target) + '</button>' + [5,10].map(m => '<button class="chip' + (c.m === m ? " on" : "") + '" data-brm="' + m + '">' + m + ' min</button>').join("") + '<button class="chip' + (c.snd ? " on" : "") + '" data-brs="1">' + (c.snd ? "🔊 Sound on" : "🔇 Sound off") + '</button>';
+  $("br-mins").innerHTML = '<button class="chip' + (c.m === "wk" ? " on" : "") + '" data-brm="wk">Today · ' + mmss(brNow()) + '</button>' + [5,10].map(m => '<button class="chip' + (c.m === m ? " on" : "") + '" data-brm="' + m + '">' + m + ' min</button>').join("") + '<button class="chip' + (c.snd ? " on" : "") + '" data-brs="1">' + (c.snd ? "🔊 Sound on" : "🔇 Sound off") + '</button>';
   $("br-setup").hidden = false; $("br-after").hidden = true; $("br-run").hidden = true; $("br-word").textContent = "Ready"; $("br-left").textContent = ""; $("br-orb").style.transitionDuration = "0s"; $("br-orb").classList.remove("big"); }
 function brOpen(){ brPick(); $("bsheet").hidden = false; }
-async function brGo(){ const c = brCfg(), pat = BR_PAT[c.p].ph, mins = c.m === "wk" ? brWeek().target : Number(c.m) || 3; $("br-setup").hidden = true; $("br-run").hidden = false;
+async function brGo(){ const c = brCfg(), pat = BR_PAT[c.p].ph, mins = c.m === "wk" ? brNow() : Number(c.m) || 3; $("br-setup").hidden = true; $("br-run").hidden = false;
   if (c.snd){ try { if (navigator.audioSession) navigator.audioSession.type = "playback"; brAC = brAC || new (window.AudioContext || window.webkitAudioContext)(); brAC.resume(); } catch(e){ brAC = null; } }
   try { if (navigator.wakeLock) brLock = await navigator.wakeLock.request("screen"); } catch(e){}
   brStart = Date.now(); brEnd = brStart + mins*60000; let i = 0;
@@ -465,6 +470,9 @@ const TNQ = [["wins", "What went right today?", "Even something small"], ["grate
 let tnDraft = null, tnTimer = 0, tnStep = -1;
 const tnLines = a => (a || []).filter(x => x && x.trim());
 const tnCount = () => TNQ.reduce((s, q) => s + Math.min(5, tnLines(tnDraft[q[0]]).length), 0);
+// How many of each tonight: 3, 4 or 5. "One of each" is his button for the really tired nights, for that night only.
+const tnRamp = () => ramp(d => { const t = get("tonight", d); return !!t && (t.done || TNQ.some(q => tnLines(t[q[0]]).length)); }, 2);
+const tnTired = () => ls("lifeos-tired") === todayIso(), tnSize = () => tnTired() ? 1 : 3 + tnRamp().i, NW = ["zero","one","two","three","four","five"];
 function tnLoad(){ const d = todayIso(), doc = tonightDoc(d); if (!tnDraft || tnDraft.date !== d || (tnStep < 0 && !tnTimer)) tnDraft = {date:d, wins:(doc.wins || []).slice(), grateful:(doc.grateful || []).slice(), be:(doc.be || []).slice()}; }
 // The line on tonight's notification if one was sent, so the two match; otherwise one of his own, a different one each day.
 function tnLine(){
@@ -476,6 +484,7 @@ function renderTonight(){
   tnLoad(); const d = todayIso(), doc = tonightDoc(d), n = tonightDays().length, l = tnLine();
   $("tn-date").textContent = dayName(d); nudgeDraw();
   $("tn-line").textContent = l ? l.x : "What went right today?"; $("tn-from").textContent = l ? new Date(l.d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long"}) : "";
+  { const z = tnSize(), R = tnRamp(); $("tn-size").textContent = doc.done ? "" : tnTired() ? "One win, one thanks, one line about who you want to be." : NW[z][0].toUpperCase() + NW[z].slice(1) + " of each" + (R.to ? ". " + NW[R.to][0].toUpperCase() + NW[R.to].slice(1) + (R.to === 1 ? " more night" : " nights in a row") + " and it grows to " + NW[z+1] + "." : ". You're on a run."); $("tn-tired").hidden = !!doc.done; $("tn-tired").textContent = tnTired() ? "Actually, I've got more in me" : "Tired? Just one of each"; }
   $("tn-start").textContent = doc.done ? "Saved ✓ Add to it" : tnCount() ? "Carry on" : "Start tonight";
   $("tn-day").textContent = n === 1 ? "1 so far" : n + " so far";
   $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && TNQ.some(q => tnLines(t[q[0]]).length)).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + tnLines(t.wins).length + ' wins · ' + tnLines(t.grateful).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful], ["Who I want to be", t.be]].filter(([,L]) => tnLines(L).length).map(([k,L]) => '<b>' + k + '</b>' + tnLines(L).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
@@ -483,7 +492,7 @@ function renderTonight(){
 function tnSave(){ clearTimeout(tnTimer); tnTimer = 0; const d = tnDraft.date, cur = get("tonight", d) || {}; if (["wins","grateful","be"].every(k => JSON.stringify(tnLines(cur[k])) === JSON.stringify(tnLines(tnDraft[k])))) return; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnLines(tnDraft.wins), grateful:tnLines(tnDraft.grateful), be:tnLines(tnDraft.be), at:nowIso()})); }
 function tnFit(){ const v = window.visualViewport, p = $("tnf"); if (!v || p.hidden) return; p.style.height = v.height + "px"; p.style.top = v.offsetTop + "px"; p.classList.toggle("kb", v.height < innerHeight - 120); }
 if (window.visualViewport){ visualViewport.addEventListener("resize", tnFit); visualViewport.addEventListener("scroll", tnFit); }
-function tnHint(){ if (tnStep > 2) return; const n = tnLines(tnDraft[TNQ[tnStep][0]]).length, all5 = tnCount(); $("tnf-hint").textContent = n ? n + (n === 1 ? " line" : " lines") : "A new line is a new one"; $("tnf-next").textContent = tnStep < 2 ? "Next" : all5 ? "Save tonight · +" + 2 * all5 : "Save tonight"; }
+function tnHint(){ if (tnStep > 2) return; const n = tnLines(tnDraft[TNQ[tnStep][0]]).length, all5 = tnCount(); { const z = tnSize(); $("tnf-hint").innerHTML = n >= z ? '<em>' + n + " ✓ That's enough</em>" : n ? n + " of " + z : z === 1 ? "One is enough" : z + " is enough, one per line"; } $("tnf-next").textContent = tnStep < 2 ? "Next" : all5 ? "Save tonight · +" + 2 * all5 : "Save tonight"; }
 // Called straight from a tap, so the keyboard opens at once and stays up from one question to the next.
 function tnGo(i){
   tnStep = i; const end = i > 2, t = $("tnf-t"); $("tnf").hidden = false; document.body.classList.add("padon"); tnFit();
@@ -491,10 +500,11 @@ function tnGo(i){
   [...$("tnf-dots").children].forEach((x,k) => x.classList.toggle("on", k <= i)); $("tnf-n").textContent = end ? "" : (i + 1) + " of 3"; $("tnf-back").textContent = i === 0 ? "Close" : "Back"; $("tnf-back").style.visibility = end ? "hidden" : "";
   if (end){ t.blur(); $("tnf-next").textContent = "Done"; return; }
   const [k, q, ph] = TNQ[i], last = k === "be" ? tnLines((all("tonight").filter(x => x.id < tnDraft.date && tnLines(x.be).length).sort((a,c) => c.id.localeCompare(a.id))[0] || {}).be) : [];
-  $("tnf-q").textContent = q; t.setAttribute("aria-label", q); t.placeholder = last.length ? last.map(x => x.trim()).join("\n") : ph; t.value = tnLines(tnDraft[k]).join("\n"); t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 0; tnHint();
+  $("tnf-q").textContent = q; t.setAttribute("aria-label", q); t.placeholder = last.length ? last.slice(0, tnSize()).map(x => x.trim()).join("\n") : ph; t.value = tnLines(tnDraft[k]).join("\n"); t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 0; tnHint();
 }
 function tnClose(){ if (tnStep >= 0 && tnTimer) tnSave(); tnStep = -1; $("tnf-t").blur(); $("tnf").hidden = true; document.body.classList.remove("padon"); render(); }
 $("tn-start").addEventListener("click", () => tnGo(0));
+$("tn-tired").addEventListener("click", () => { const on = !tnTired(); ls("lifeos-tired", on ? todayIso() : ""); renderTonight(); if (on) tnGo(0); });
 $("tnf-back").addEventListener("click", () => { tnSave(); if (tnStep <= 0) tnClose(); else tnGo(tnStep - 1); });
 $("tnf-t").addEventListener("input", e => { if (tnStep < 0 || tnStep > 2) return; tnDraft[TNQ[tnStep][0]] = e.target.value.split("\n"); tnHint(); clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && tnTimer) tnSave(); });
@@ -634,7 +644,7 @@ document.addEventListener("click", e => {
     update("meta","run", k === "race" ? {raceTime:v.trim()} : {tt5k:v.trim(), ttDate:todayIso()}); toast($("body-toast"), k === "race" ? "Race time saved." : "5K saved. Every pace in the plan just updated."); }
 });
 /* Health is three rings, his own B: train, eat, sleep (27 Dec 2026: "the health one is not that stimulating"). Close all three = the day is won, and B ticks itself on Home. */
-const MEALS = ["breakfast","lunch","dinner"], TES = [["train","Train","#ff8a5c",104],["eat","Eat","#ffd166",80],["sleep","Sleep","#8fb0ff",56]];
+const MEALS = ["breakfast","lunch","dinner"], TES = [["train","Train","#ff9f68",104],["eat","Eat","#6dffb0",80],["sleep","Sleep","#2fb594",56]];
 const SESS = ["gym","run","padel"];
 function tes(d){ const f = get("fuel", d) || {}; return {train:all("wins").some(w => SESS.includes(w.key) && w.date === d) ? 1 : 0, eat:MEALS.filter(m => f[m]).length / 3, sleep:f.slept ? 1 : 0}; }
 const ringSvg = (v, big) => '<svg viewBox="-120 -120 240 240" aria-hidden="true">' + TES.map(([k,,c,r0]) => { const L = 2*Math.PI*r0; return '<circle r="' + r0 + '" fill="none" stroke="' + c + '" stroke-opacity=".16" stroke-width="' + (big ? 19 : 21) + '"/>' + (v[k] ? '<circle class="rg" r="' + r0 + '" fill="none" stroke="' + c + '" stroke-width="' + (big ? 19 : 21) + '" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + (L * (1 - v[k])).toFixed(1) + '" style="--L:' + L.toFixed(1) + '"/>' : ""); }).join("") + '</svg>';
@@ -647,7 +657,7 @@ function bodyHero(b, gyms, wk){ const t = todayIso(), r = get("meta","run"), v =
     '<div class="tesb">' + TES.map(([k,l,c]) => '<button type="button" data-tes="' + k + '" class="' + (v[k] >= 1 ? "on" : "") + '" style="--c:' + c + '"><b>' + l + '</b><span>' + sub[k] + '</span></button>').join("") + '</div>';
   if (sig !== heroSig || !$("body-today").firstChild){ $("body-today").innerHTML = html; $("body-today").classList.toggle("fresh", route === "body"); heroSig = sig; }
   const p0 = r && r.plan ? daysTo(r.plan[0].mon) : 0, prog = dl >= 0 && p0 < dl ? Math.max(0, Math.min(1, -p0 / (dl - p0))) : 1, X = 10 + prog*280, Y = x => 46 - 22*Math.sin((x-10)/280*Math.PI*2.2) - (x-10)/280*8, pts = a => Array.from({length:41}, (_,i) => 10 + i*a/40).map((x,i) => (i ? "L" : "M") + x.toFixed(1) + " " + Y(x).toFixed(1)).join("");
-  $("body-nums").innerHTML = dl < 0 ? "" : '<section class="panel road"><div class="roadh"><b>' + (dl === 0 ? "Race day" : dl + " days") + '</b><span>to the 10K · Sun 10 Jan</span></div><svg viewBox="0 0 310 86" aria-hidden="true"><path d="' + pts(280) + '" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/><path d="' + pts(prog*280) + '" fill="none" stroke="#ff8a5c" stroke-width="5" stroke-linecap="round"/><text x="296" y="' + (Y(290)-8).toFixed(0) + '" font-size="20" text-anchor="middle">🏁</text><text x="' + (-X).toFixed(0) + '" y="' + (Y(X)-6).toFixed(0) + '" font-size="24" text-anchor="middle" transform="scale(-1,1)">🏃</text></svg>' +
+  $("body-nums").innerHTML = dl < 0 ? "" : '<section class="panel road"><div class="roadh"><b>' + (dl === 0 ? "Race day" : dl + " days") + '</b><span>to the 10K · Sun 10 Jan</span></div><svg viewBox="0 0 310 86" aria-hidden="true"><path d="' + pts(280) + '" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/><path d="' + pts(prog*280) + '" fill="none" stroke="#6dffb0" stroke-width="5" stroke-linecap="round"/><text x="296" y="' + (Y(290)-8).toFixed(0) + '" font-size="20" text-anchor="middle">🏁</text><text x="' + (-X).toFixed(0) + '" y="' + (Y(X)-6).toFixed(0) + '" font-size="24" text-anchor="middle" transform="scale(-1,1)">🏃</text></svg>' +
     (nr && !v.train ? '<div class="nx"><span><b>' + esc(nr.t.replace(/, or a run club$/, "")) + '</b><span>' + esc(String(nr.d).replace(/\{(easy|tempo|fast|goal)\}/g, (_,k) => pc[k]).split(". ")[0].replace(/\.$/, "")) + '</span></span>' + (nr.tt || nr.race ? '<button class="btn solid" data-hopen="hr-run">Log time</button>' : '<button class="btn solid" data-run="' + esc(nr.id) + '">Did it</button>') + '</div>' : "") + '</section>'; }
 function wonCheck(){ const v = tes(todayIso()); if (v.train < 1 || v.eat < 1 || v.sleep < 1) return; const id = "daywon-" + todayIso(); if (get("wins", id)) return;
   xpTick(id, true, {key:"daywon", label:"Day won: train, eat, sleep", xp:10}, $("body-today")); const z = abz(); if (/train|sleep/i.test(z.b || "") && z.done !== todayIso()) update("meta","abz",{done:todayIso()}); }
@@ -967,31 +977,38 @@ $("wrapov").addEventListener("click", e => { if (!wrD) return; const back = e.cl
    One card at a time, prepared by Claude from his notes: what I see in his words, one question, then one step.
    thinkcards/<id> {order, topic, title, read, quotes:[{t,d}], q, step, takes:[{t,at}], back:{t,at}, stepDone, done, skip}
    meta/think.topics [{id, name, line, threads}]: the four things everything files under. He never files anything himself. */
-let openTheme = null, justSaved = null, thinkI = 0;
+let openTheme = null, justSaved = null;
 const cards = () => all("thinkcards").filter(c => !c.done).sort((a,b) => (a.order||0) - (b.order||0));
 function thinkSave(id, t){ if (id.startsWith("room:")) return roomSave(id.slice(5), t); const c = get("thinkcards", id); if (!c || !t) return; const at = nowIso(), n = (c.takes || []).length;
   update("thinkcards", id, {takes:(c.takes || []).concat([{t, at}])}); add("thoughts", {t, at, date:todayIso(), thread:c.thread || "", src:"think", card:id, filedBy:"claude", ok:true});
   xpTick("tc-" + id, true, {key:"answer", label:"Thought it through: " + String(c.title).slice(0,40), xp:10}, null); $("think-toast").textContent = n ? "Added." : "Kept. +10"; }
+/* Four circles that touch, sized by how much he wrote. Biggest in the middle, each next one tucked against the others. */
+function orbs(E, L){ const W = E.clientWidth || 320, mx = Math.max(1, ...L.map(x => x.n)), P = [];
+  L.map((x,i) => Object.assign({i, r:W * (.135 + .125 * Math.sqrt(x.n / mx))}, x)).sort((a,b) => b.r - a.r).forEach(c => { if (!P.length){ c.x = W*.32; c.y = 0; P.push(c); return; } let best = null;
+    P.forEach(p => { for (let a = 0; a < 360; a += 4){ const x = p.x + (p.r + c.r + 5)*Math.cos(a*Math.PI/180), y = p.y + (p.r + c.r + 5)*Math.sin(a*Math.PI/180); if (x - c.r < 0 || x + c.r > W || P.some(q => Math.hypot(q.x - x, q.y - y) < q.r + c.r + 4)) continue; const cx = P.reduce((s,q) => s + q.y, 0) / P.length, d = Math.abs(y - cx) * 1.6 + Math.abs(x - W/2) * .3; if (!best || d < best.d) best = {x, y, d}; } });
+    c.x = best ? best.x : W/2; c.y = best ? best.y : Math.max(...P.map(q => q.y + q.r)) + c.r + 5; P.push(c); });
+  const top = Math.min(...P.map(c => c.y - c.r)), H = Math.max(...P.map(c => c.y + c.r)) - top;
+  const html = P.map((c,k) => '<button class="orb2 o' + k + '" type="button" data-topic="' + esc(c.t.id) + '" style="width:' + (2*c.r).toFixed(0) + 'px;height:' + (2*c.r).toFixed(0) + 'px;left:' + (c.x - c.r).toFixed(0) + 'px;top:' + (c.y - c.r - top).toFixed(0) + 'px"><b>' + esc(c.t.name) + '</b><span>' + c.n + (c.n === 1 ? " note" : " notes") + '</span></button>').join("");
+  E.style.height = H.toFixed(0) + "px"; if (E._h !== html){ E._h = html; E.innerHTML = html; } }
+const srcOf = s => { s = String(s || ""); return /whatsapp/i.test(s) ? "WhatsApp" : /flight/i.test(s) ? "your flight journal" : /trip note/i.test(s) ? "your US trip note" : /titans/i.test(s) ? "your Kindle" : /^(app|page|think|room|tonight)$/i.test(s) ? "this app" : "your phone"; };
 function renderThink(){
   renderRoom();
-  renderJar(); const meta = get("meta","think") || {}, C = cards(), thoughts = all("thoughts"); if (thinkI >= C.length) thinkI = 0; const c = C[thinkI];
-  $("think-n").textContent = C.length > 1 ? (thinkI + 1) + " of " + C.length : "";
-  $("think-card").innerHTML = c ? '<div class="serif tct">' + esc(c.title) + '</div><p class="tcr">' + esc(c.read) + '</p>' +
+  renderJar(); const meta = get("meta","think") || {}, C = cards(), thoughts = all("thoughts"); 
+  $("think-n").textContent = "";
+  deckSet("think-card", C.length ? C.map(c => '<section class="panel tcard">' + '<div class="serif tct">' + esc(c.title) + '</div>' + (c.read ? '<p class="tcr">' + esc(c.read) + '</p>' : "") +
       (c.quotes || []).map(q => '<blockquote class="tcq">' + esc(q.t) + '<span>you, ' + esc(q.d) + '</span></blockquote>').join("") +
       '<div class="tcask">' + esc(c.q) + '</div>' +
       (c.takes || []).map(x => '<div class="tcme"><p>' + esc(x.t) + '</p><span>' + esc(fmt(x.at)) + '</span></div>').join("") +
       (c.back ? '<div class="tcback"><span>Claude</span><p>' + esc(c.back.t) + '</p></div>' : "") +
-      '<button class="padopen" data-tcw="' + esc(c.id) + '" type="button"><span>' + ((c.takes || []).length ? "Add to it" : "Write") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>' +
-      ((c.takes || []).length ? '<button class="tcstep" data-tcs="' + esc(c.id) + '" type="button"><span class="c"></span><span><small>One step, then it\'s settled</small>' + esc(c.step) + '</span></button>' : "") +
-      (C.length > 1 ? '<button class="seemore" data-tcn="1" type="button">Something else today</button>' : "")
-    : '<div class="serif tct">Nothing open.</div><p class="tcr">You\'ve settled everything here. New ones come with your Friday check-in.</p>';
+      '<div class="wr"><textarea class="wrt" rows="1" data-wr="' + esc(c.id) + '" placeholder="' + ((c.takes || []).length ? "Add to it…" : "Write here…") + '" aria-label="' + esc(c.q) + '" autocapitalize="sentences"></textarea><button class="btn solid wrk" data-wrk="' + esc(c.id) + '" type="button" hidden>Keep</button></div>' +
+      ((c.takes || []).length ? '<button class="tcstep" data-tcs="' + esc(c.id) + '" type="button"><span class="c"></span><span><small>One step, then it\'s settled</small>' + esc(c.step) + '</span></button>' : "") + '</section>') : ['<section class="panel tcard">' + '<div class="serif tct">Nothing open.</div><p class="tcr">You\'ve settled everything here. New ones come with your Friday check-in.</p>' + '</section>']);
   const T = meta.topics || [];
-  $("think-topics").innerHTML = T.map(t => '<button class="hrow" data-topic="' + esc(t.id) + '" type="button"><span class="rn">' + esc(t.name) + '<small>' + esc(t.line) + '</small></span><span class="rs">›</span></button>').join("");
+  orbs($("think-topics"), T.map(t => ({t, n:thoughts.filter(x => (t.threads || []).includes(x.thread)).length})));
   const D = all("thinkcards").filter(x => x.done).sort((a,b) => String(b.doneAt).localeCompare(String(a.doneAt)));
   $("think-doneWrap").hidden = !D.length; $("think-done").innerHTML = D.map(x => { const k = (x.takes || [])[(x.takes || []).length - 1]; return '<div class="row"><span class="t"><b style="font-weight:500">' + esc(x.title) + '</b><span>' + esc(x.keep || (k ? k.t : "")) + '</span></span><span class="small">' + esc(fmt(x.doneAt)) + '</span></div>'; }).join("");
   // Every note shows where it is (30 Nov 2026, his note: "I can't trust it to store")
   const mine = thoughts.filter(x => x.t).sort((a,b) => String(b.at).localeCompare(String(a.at))), waiting = new Set(queue.filter(q => q.col === "thoughts").map(q => q.id));
-  $("think-kept").textContent = mine.length + " notes, all kept";
+  { const by = {}; mine.forEach(x => { const s = srcOf(x.src); by[s] = (by[s] || 0) + 1; }); $("think-kept").innerHTML = 'Every note you\'ve written · ' + mine.length + '<small class="small nsrc">' + Object.entries(by).sort((a,b) => b[1] - a[1]).map(x => x[1] + " from " + esc(x[0])).join(", ") + '</small>'; }
   $("think-receipt").innerHTML = mine.slice(0,12).map(x => noteHtml(x, waiting.has(x.id))).join("");
   const ot = T.find(t => t.id === openTheme); $("tsheet").hidden = !ot;
   if (ot){ const th = (ot.threads || []).map(i => get("threads", i)).filter(Boolean), N = mine.filter(x => (ot.threads || []).includes(x.thread));
@@ -1003,7 +1020,6 @@ document.addEventListener("click", e => {
   const pb = e.target.closest("[data-pot]"); if (pb){ const m = get("meta","money") || {}, pots = Object.assign({}, m.pots2 || {}); pots[pb.dataset.pot] = Math.max(0, (pots[pb.dataset.pot] || 0) + Number(pb.dataset.amt)); update("meta","money",{pots2:pots}); return; }
   const g = e.target.closest("[data-topic]"); if (g){ openTheme = g.dataset.topic; render(); return; }
   const tw = e.target.closest("[data-tcw]"); if (tw){ padOpen({card:tw.dataset.tcw, q:(get("thinkcards", tw.dataset.tcw) || {}).q}); return; }
-  if (e.target.closest("[data-tcn]")){ thinkI++; $("think-toast").textContent = ""; render(); window.scrollTo({top:0, behavior:"smooth"}); return; }
   const ts = e.target.closest("[data-tcs]"); if (ts){ const id = ts.dataset.tcs, c = get("thinkcards", id); xpTick("tcs-" + id, true, {key:"step", label:"Settled: " + String(c.title).slice(0,40), xp:10}, ts); update("thinkcards", id, {done:true, doneAt:nowIso()}); toast($("think-toast"), "Settled. +10", () => { update("thinkcards", id, {done:false}); xpTick("tcs-" + id, false, {}, null); }); return; }
   if (e.target.id === "tsheet" || e.target.id === "tsheet-done"){ openTheme = null; render(); return; }
 
@@ -1011,24 +1027,41 @@ document.addEventListener("click", e => {
 
 /* ---------- The Room (27 Dec 2026, his ask: the people he looks up to, weighing in on Think) ----------
    Nothing here talks to an AI. Claude prepares each one from his notes. room/<id> {date, q, line, voices:[{who, tag, tone, t, p, src, url, own}], land, ask, takes, thread, seen, done}
+   mentors/<who> {one, principles:[{t, d, url}]}: how each person thinks, researched once. A voice names the one it leans on in `from`.
    meta/room.seats {<who>: {n, img, ini, box:[width, left, top]}, all % of the circle, so every head is the same size and centred}. The last seat at the table is always his. */
 let rmD = null, rmI = -1, rmRaf = 0;
-const roomNow = () => all("room").filter(x => !x.done && x.voices).sort((a,b) => String(b.date).localeCompare(String(a.date)))[0];
+/* A deck is a row of cards you swipe. It keeps its place and takes the height of the card in front. */
+const deckAt = {};
+/* Writing happens in the card itself: the page grows with the words, Keep appears once there is something to keep. Drafts stay on this phone. */
+function wrFill(t){ t.value = ls("lifeos-draft-" + t.dataset.wr) || ""; wrLook(t); }
+function wrLook(t){ t.style.height = "auto"; if (t.offsetParent) t.style.height = t.scrollHeight + "px"; t.nextElementSibling.hidden = !t.value.trim(); }
+document.addEventListener("input", e => { const t = e.target; if (!t.dataset || !t.dataset.wr) return; ls("lifeos-draft-" + t.dataset.wr, t.value); const k = t.nextElementSibling, was = k.hidden; wrLook(t); deckFit("think-card"); const lim = (window.visualViewport ? visualViewport.height + visualViewport.offsetTop : innerHeight) - ($("tabs") ? 96 : 20), y = k.getBoundingClientRect().bottom; if (y > lim) scrollBy({top:y - lim, behavior:was ? "smooth" : "auto"}); });
+document.addEventListener("focusout", e => { if (e.target.dataset && e.target.dataset.wr) setTimeout(render, 250); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-wrk]"); if (!b) return; const t = b.previousElementSibling, v = t.value.trim(); if (!v) return; t.value = ""; ls("lifeos-draft-" + b.dataset.wrk, ""); t.blur(); thinkSave(b.dataset.wrk, v); });
+function deckFit(id){ const E = $(id), n = E.children.length; if (!n || !E.clientWidth) return; const step = n > 1 ? E.children[1].offsetLeft - E.children[0].offsetLeft : 1, i = Math.max(0, Math.min(n - 1, Math.round(E.scrollLeft / step)));
+  deckAt[id] = i; E.style.height = E.children[i].offsetHeight + "px"; [...$(id.replace("card","dots")).children].forEach((x,k) => x.classList.toggle("on", k === i)); }
+function deckSet(id, H){ const E = $(id), html = H.join(""); if (E._h !== html && !(document.activeElement && document.activeElement.tagName === "TEXTAREA" && E.contains(document.activeElement))){ E._h = html; E.innerHTML = html; E.querySelectorAll("[data-wr]").forEach(wrFill); $(id.replace("card","dots")).innerHTML = H.length > 1 ? H.map(() => "<i></i>").join("") : "";
+    const i = Math.min(deckAt[id] || 0, H.length - 1); if (i > 0 && E.children[i]) E.scrollLeft = E.children[i].offsetLeft - E.children[0].offsetLeft; } deckFit(id); }
+["room-card","think-card"].forEach(id => { let q = 0; const f = () => { q = 0; deckFit(id); }; $(id).addEventListener("scroll", () => { if (!q) q = requestAnimationFrame(f); }, {passive:true}); $(id).addEventListener("scrollend", f); window.addEventListener("resize", f); });
+if (document.fonts) document.fonts.ready.then(() => { deckFit("room-card"); deckFit("think-card"); });
+const roomsNow = () => all("room").filter(x => !x.done && x.voices).sort((a,b) => String(b.date).localeCompare(String(a.date)) || (a.order||0) - (b.order||0));
 const seatOf = k => (((get("meta","room") || {}).seats) || {})[k] || {n:k};
 const faceHtml = k => { const s = k === "me" ? {ini:"You"} : seatOf(k); return '<i class="rf' + (k === "me" ? " me" : "") + '"><em>' + esc(s.ini || String(s.n).slice(0,1)) + '</em>' + (s.img ? '<img src="' + esc(s.img) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()" ' + (s.box ? 'style="width:' + s.box.map(Number).join("%;left:").replace(/;left:([^;]+)$/, ";top:$1") + '%"' : 'style="width:100%;height:100%;object-fit:cover"') + '>' : "") + '</i>'; };
-function renderRoom(){ const d = roomNow(), E = $("room-card"); E.hidden = !d; if (!d) return; const k = (d.takes || []).slice(-1)[0];
-  E.innerHTML = '<div class="lab"><span>The Room</span>' + (d.seen ? "" : '<span class="rmnew">New</span>') + '</div><div class="rmstack">' + d.voices.map(v => faceHtml(v.who)).join("") + '</div><div class="serif tct">' + esc(d.q) + '</div>' +
-    (k ? '<div class="tcme"><p>' + esc(k.t) + '</p><span>' + esc(fmt(k.at)) + '</span></div>' : '<p class="tcr">' + esc(d.line) + '</p>') + '<button class="btn ' + (k ? "" : "solid ") + 'rmgo" id="rm-open" type="button">' + (k ? "Go back in" : "Step in") + '</button>'; }
+function renderRoom(){ const L = roomsNow(); $("room-card").hidden = !L.length; deckSet("room-card", L.map(d => { const k = (d.takes || []).slice(-1)[0];
+  return '<section class="panel rmcard"><div class="lab"><span>The Room</span>' + (d.seen ? "" : '<span class="rmnew">New</span>') + '</div><div class="rmstack">' + d.voices.map(v => faceHtml(v.who)).join("") + '</div><div class="serif tct">' + esc(d.q) + '</div>' +
+    (k ? '<div class="tcme"><p>' + esc(k.t) + '</p><span>' + esc(fmt(k.at)) + '</span></div>' : '<p class="tcr">' + esc(d.line) + '</p>') + '<button class="btn ' + (k ? "" : "solid ") + 'rmgo" data-rmo="' + esc(d.id) + '" type="button">' + (k ? "Go back in" : "Step in") + '</button></section>'; })); }
+function thinksHtml(v, s){ const m = get("mentors", v.who); if (!m || !(m.principles || []).length) return ""; const link = u => /^https:\/\//.test(u || "") ? ' <a href="' + esc(u) + '" target="_blank" rel="noopener">source</a>' : "";
+  return '<details class="rmhow"><summary>How ' + esc(s.n) + ' thinks</summary>' + (m.one ? '<p class="rmone">' + esc(m.one) + '</p>' : "") + m.principles.map(p => '<div class="rmpr' + (p.t === v.from ? " on" : "") + '"><b>' + esc(p.t) + '</b><p>' + esc(p.d) + link(p.url) + '</p></div>').join("") + '</details>'; }
 function roomSave(id, t){ const d = get("room", id); if (!d || !t) return; const at = nowIso(), n = (d.takes || []).length;
   update("room", id, {takes:(d.takes || []).concat([{t, at}])}); add("thoughts", {t, at, date:todayIso(), thread:d.thread || "", src:"room", card:id, filedBy:"claude", ok:true});
   xpTick("rm-" + id, true, {key:"answer", label:"The Room: " + String(d.q).slice(0,40), xp:10}, null); rmClose(); $("think-toast").textContent = n ? "Added." : "Kept. +10"; }
 function rmPaint(){ rmRaf = 0; if (!rmD) return; const sl = $("rm-sl"), w = sl.clientWidth || 1, p = sl.scrollLeft / w, A = $("rm-arc"), W = A.clientWidth, R = Math.min(W, 460) * .66, N = rmD.voices.length;
   [...A.children].forEach((b,i) => { const d = i - p, a = Math.abs(d), g = d * .47, off = a > 2.6; b.style.transform = "translate(" + (W/2 - 44 + Math.sin(g) * R).toFixed(1) + "px," + ((1 - Math.cos(g)) * R * .82).toFixed(1) + "px) scale(" + Math.max(.6, 1 - a * .26).toFixed(3) + ")"; b.style.opacity = off ? 0 : Math.max(.45, 1 - a * .22); b.style.visibility = off ? "hidden" : ""; });
   const i = Math.max(0, Math.min(N, Math.round(p))); if (i !== rmI){ rmI = i; [...A.children].forEach((b,j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-current", j === i); }); $("rm-n").textContent = i < N ? (i + 1) + " of " + N : "Your turn"; } }
-function rmOpen(){ const d = roomNow(); if (!d) return; rmD = d; rmI = -1; $("rm-q").textContent = d.q;
+function rmOpen(id){ const d = get("room", id) && Object.assign({id}, get("room", id)); if (!d || !d.voices) return; rmD = d; rmI = -1; $("rm-q").textContent = d.q;
   $("rm-arc").innerHTML = d.voices.map(v => v.who).concat(["me"]).map((k,i) => '<button type="button" class="rmseat" data-rmi="' + i + '">' + faceHtml(k) + '<span>' + esc(k === "me" ? "Your seat" : seatOf(k).n) + '</span></button>').join("");
-  $("rm-sl").innerHTML = d.voices.map(v => { const s = seatOf(v.who), safe = /^https:\/\//.test(v.url || ""); return '<section class="rms"><div class="rmw"><b>' + esc(s.n) + '</b><span class="rmt ' + esc(v.tone || "") + '">' + esc(v.tag) + '</span></div><p class="rmb">' + esc(v.t) + '</p><p class="rmp">' + esc(v.p) + '</p><p class="rmsrc">' + (v.own ? "From " + esc(v.src) : "Claude's reading, not their words · " + (safe ? '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.src) + '</a>' : esc(v.src))) + '</p></section>'; }).join("") +
-    '<section class="rms"><div class="rmw"><b>Where it lands</b></div><p class="rmp land">' + esc(d.land) + '</p><p class="rmb">' + esc(d.ask) + '</p><button class="padopen" id="rm-write" type="button"><span>' + ((d.takes || []).length ? "Add to it" : "Write") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></section>';
+  $("rm-sl").innerHTML = d.voices.map(v => { const s = seatOf(v.who); return '<section class="rms"><div class="rmw"><b>' + esc(s.n) + '</b><span class="rmt ' + esc(v.tone || "") + '">' + esc(v.tag) + '</span></div><p class="rmb">' + esc(v.t) + '</p><p class="rmp">' + esc(v.p) + '</p>' + (v.from ? '<p class="rmsrc">' + esc(v.from) + '</p>' : "") + thinksHtml(v, s) + '</section>'; }).join("") +
+    '<section class="rms"><div class="rmw"><b>Where it lands</b></div><p class="rmp land">' + esc(d.land) + '</p><p class="rmb">' + esc(d.ask) + '</p><p class="rmsrc">How each one would likely answer, going by how they\'ve lived.</p><button class="padopen" id="rm-write" type="button"><span>' + ((d.takes || []).length ? "Add to it" : "Write") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></section>';
   $("rm").hidden = false; document.body.classList.add("padon"); $("rm-sl").scrollLeft = 0; rmPaint(); if (!d.seen) update("room", d.id, {seen:true}); track("tap","room.open"); }
 function rmClose(){ if (!rmD) return; rmD = null; $("rm").hidden = true; document.body.classList.remove("padon"); }
 $("rm-x").addEventListener("click", rmClose);
@@ -1039,7 +1072,7 @@ const rmGo = i => $("rm-sl").scrollTo({left:i * $("rm-sl").clientWidth, behavior
 window.addEventListener("resize", () => { if (rmD){ $("rm-sl").scrollLeft = Math.max(0, rmI) * $("rm-sl").clientWidth; rmPaint(); } });
 window.addEventListener("hashchange", rmClose);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("pad").hidden) rmClose(); });
-document.addEventListener("click", e => { if (e.target.closest("#rm-open")) return rmOpen(); const s = e.target.closest("[data-rmi]"); if (s) return rmGo(Number(s.dataset.rmi)); if (e.target.closest("#rm-write") && rmD) padOpen({card:"room:" + rmD.id, q:rmD.ask}); });
+document.addEventListener("click", e => { const ro = e.target.closest("[data-rmo]"); if (ro) return rmOpen(ro.dataset.rmo); const s = e.target.closest("[data-rmi]"); if (s) return rmGo(Number(s.dataset.rmi)); if (e.target.closest("#rm-write") && rmD) padOpen({card:"room:" + rmD.id, q:rmD.ask}); });
 
 /* ---------- People ---------- */
 const openGifts = () => all("giftIdeas").filter(g => !g.given && !g.bought).sort((a,b) => String(b.at).localeCompare(String(a.at)));
@@ -1188,6 +1221,31 @@ const everyTxt = n => n == 7 ? "every week" : n == 14 ? "every 2 weeks" : n == 2
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + Number(n)); return localIso(d); };
 const daysTo = iso => Math.round((new Date(iso + "T12:00:00") - new Date(todayIso() + "T12:00:00"))/86400000);
 const aOpen = () => ls("lifeos-adminOpen") || {};
+let tdMoved = 0, tdDrag = null, tdBusy = false, tdMore = false;
+const tdDay = () => { const x = ls("lifeos-td"); return x && x.d === todayIso() ? x : {d:todayIso(), n:0}; }, tdAdd = k => { const x = tdDay(); ls("lifeos-td", {d:x.d, n:Math.max(0, x.n + k)}); };
+function tdDraw(D, live){ if (tdDrag || tdBusy) return; const E = $("td-deck"); if (E.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  const since = s => { const n = daysTo(adminDue(s)); return n === 0 ? "for today" : n === -1 ? "since yesterday" : "since " + fmt(adminDue(s)); };
+  const seen = tdDay().n, left = tdMore ? D.length : Math.min(D.length, 3 - seen);
+  if (D.length && left <= 0){ E.innerHTML = '<section class="panel tdz"><b class="serif">That\'s your three.</b><span class="small">Enough for today.</span><button type="button" class="btn" data-td="more">I\'ve got energy, ' + D.length + ' more</button></section>'; return; }
+  if (!D.length){ E.innerHTML = '<section class="panel tdz"><b class="serif">' + (seen ? "That's today done." : "Nothing for today.") + '</b><span class="small">The rest can wait.</span></section>'; return; }
+  E.innerHTML = '<div class="tdst">' + D.slice(0,Math.min(3,left)).map((s,i) => '<section class="tdc c' + i + '"' + (i ? ' aria-hidden="true"' : ' data-id="' + esc(s.id) + '"') + '><i class="tdy">Done</i><i class="tdt">Tomorrow</i><div class="tdh"><span>' + esc(AGROUPS.includes(s.g) && s.g !== "Other" ? s.g : "To do") + '</span><span>' + since(s) + '</span></div><h2' + (i ? "" : ' data-aedit="' + esc(s.id) + '"') + '>' + linkT(s.t) + '</h2>' + (s.why ? '<p>' + esc(s.why) + '</p>' : s.every ? '<p>' + esc(everyTxt(s.every)[0].toUpperCase() + everyTxt(s.every).slice(1)) + '</p>' : "") + (i ? "" : fileHtml(s)) + '</section>').reverse().join("") + '</div>' +
+    '<div class="tdb"><button type="button" class="btn" data-td="1">Tomorrow</button><button type="button" class="btn solid" data-td="done">Done</button></div><div class="tdb2"><button type="button" data-td="sun">Sunday</button><button type="button" data-td="7">Next week</button><button type="button" data-td="drop">Drop it</button><span>' + (left > 1 ? left + (tdMore ? " left" : " for today") : "last one") + '</span></div>'; }
+function tickAdmin(id){ const s = get("admin", id), d = todayIso(), wid = s.every ? "admin-" + id + "-" + d : "admin-" + id;
+  if (s.every){ const nd = addDays(d, s.every); update("admin", id, {due:nd, date:fmt(nd), lastDone:d}); } else update("admin", id, {prev:s.state, state:"done", tickedByYou:true, doneAt:d});
+  set("wins", wid, {key:"admin", label:(s.every ? "Chore · " : "Admin · ") + s.t, xp:10, date:d, at:nowIso(), synced:false}); return () => del("wins", wid); }
+function tdAct(k, dir){ const c = document.querySelector("#td-deck .c0"); if (!c || tdBusy) return; const id = c.dataset.id, keep = Object.assign({}, get("admin", id)); delete keep.id; tdBusy = true;
+  c.classList.add("fly"); c.style.transform = k === "drop" ? "translateY(60px) scale(.8)" : "translateX(" + (dir || (k === "done" ? 1 : -1)) * 130 + "%) rotate(" + (dir || (k === "done" ? 1 : -1)) * 14 + "deg)"; c.style.opacity = 0; c.parentNode.classList.add("up");
+  setTimeout(() => { tdBusy = false; let un = () => {}, msg;
+    if (k === "done"){ un = tickAdmin(id); msg = "Done. +10"; }
+    else if (k === "drop"){ del("admin", id); msg = "Dropped."; }
+    else { const t = todayIso(), wd = new Date(t + "T12:00:00").getDay(), nd = addDays(t, k === "sun" ? (7 - wd) || 7 : Number(k)); update("admin", id, {due:nd, date:fmt(nd)}); msg = k === "1" ? "Tomorrow, then." : "Moved to " + fmt(nd) + "."; }
+    tdAdd(1); render(); toast($("td-toast"), msg, () => { un(); tdAdd(-1); set("admin", id, keep); }); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 260); }
+{ const E = $("td-deck"), mv = x => { const c = tdDrag.c; c.style.transform = "translateX(" + x + "px) rotate(" + (x/22).toFixed(1) + "deg)"; c.style.setProperty("--y", Math.max(0, Math.min(1, x/90))); c.style.setProperty("--n", Math.max(0, Math.min(1, -x/90))); };
+  E.addEventListener("pointerdown", e => { const c = e.target.closest(".c0"); if (!c || tdBusy || e.target.closest("a,input,audio")) return; tdDrag = {c, x:e.clientX, y:e.clientY, on:false, dx:0, id:e.pointerId}; });
+  E.addEventListener("pointermove", e => { if (!tdDrag || e.pointerId !== tdDrag.id) return; const dx = e.clientX - tdDrag.x, dy = e.clientY - tdDrag.y; if (!tdDrag.on){ if (Math.abs(dx) < 8 || Math.abs(dy) > Math.abs(dx)) return; tdDrag.on = true; tdDrag.c.setPointerCapture(e.pointerId); tdDrag.c.classList.add("drag"); } tdDrag.dx = dx; mv(dx); });
+  const end = e => { if (!tdDrag) return; const {c, on, dx} = tdDrag; tdDrag = null; c.classList.remove("drag"); if (!on) return; tdMoved = Date.now(); if (e.type === "pointerup" && Math.abs(dx) > 90) tdAct(dx > 0 ? "done" : "1"); else { c.style.transform = ""; c.style.setProperty("--y", 0); c.style.setProperty("--n", 0); } };
+  E.addEventListener("pointerup", end); E.addEventListener("pointercancel", end);
+  E.addEventListener("click", e => { if (Date.now() - tdMoved < 350){ e.stopPropagation(); e.preventDefault(); return; } const b = e.target.closest("[data-td]"); if (b && b.dataset.td === "more"){ tdMore = true; render(); } else if (b) tdAct(b.dataset.td); }, true); }
 function renderAdmin(){
   renderShop();
   const steps = all("admin").sort((a,b) => (a.order||0) - (b.order||0)), done = steps.filter(s => s.state === "done").sort((a,b) => String(b.doneAt||"").localeCompare(String(a.doneAt||"")));
@@ -1198,10 +1256,12 @@ function renderAdmin(){
   const when = s => { const d = adminDue(s); if (!d) return s.date || ""; const n = daysTo(d); return n < 0 ? (-n === 1 ? "1 day late" : -n + " days late") : n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days"; };
   const row = s => { const d = adminDue(s), late = d && daysTo(d) < 0;
     return '<div class="step' + (s.state === "done" ? " done" : "") + (s.state === "park" ? " parked" : "") + '"><button class="tick' + (s.state === "done" ? " on" : "") + '" data-tick="' + esc(s.id) + '" aria-label="' + (s.state === "done" ? "Mark not done: " : "Mark done: ") + esc(s.t) + '">' + (s.state === "done" ? "✓" : "") + '</button><span class="t"><b style="font-weight:500" data-aedit="' + esc(s.id) + '">' + linkT(s.t) + '</b>' + fileHtml(s) + '<span>' + (s.state === "done" ? esc(s.date || "") : '<em class="' + (late ? "late" : "") + '">' + esc(when(s)) + '</em>' + (s.every ? " · " + everyTxt(s.every) : "") + (s.state === "wait" ? " · waiting" : s.state === "park" ? " · parked" : "")) + '</span></span><button class="x" data-adel="' + esc(s.id) + '" aria-label="Delete ' + esc(s.t) + '">×</button></div>'; };
-  // Urgent: on you or waiting, due in under 7 days or late
-  const urgent = live.filter(s => s.state !== "park" && adminDue(s) && daysTo(adminDue(s)) < 7).sort((a,b) => adminDue(a).localeCompare(adminDue(b)));
-  const uIds = new Set(urgent.map(s => s.id));
-  $("admin-next").innerHTML = urgent.length ? '<div class="lab"><span>This week</span><span>' + urgent.length + '</span></div>' + urgent.map(row).join("") : '<div class="empty">Nothing due this week.</div>';
+  // The deck: what is due today or already late, one card at a time. Right = done, left = tomorrow. Everything this week sits under it.
+  const due = live.filter(s => s.state !== "park" && adminDue(s) && daysTo(adminDue(s)) < 7), deck = due.filter(s => s.state !== "wait" && daysTo(adminDue(s)) <= 0).sort((a,b) => todoRank(a) - todoRank(b)), dIds = new Set(deck.map(s => s.id));
+  const soon = due.filter(s => !dIds.has(s.id)).sort((a,b) => adminDue(a).localeCompare(adminDue(b))), uIds = new Set(due.map(s => s.id));
+  tdDraw(deck, live);
+  $("td-soonWrap").hidden = !soon.length;
+  $("admin-next").innerHTML = soon.map(s => { const d = new Date(adminDue(s) + "T12:00:00"); return '<div class="tdr"><span class="tdd"><small>' + d.toLocaleDateString("en-GB",{weekday:"short"}) + '</small><b>' + d.getDate() + '</b></span><span class="t"><b data-aedit="' + esc(s.id) + '">' + linkT(s.t) + '</b>' + (s.state === "wait" ? '<span>waiting on someone</span>' : s.every ? '<span>' + everyTxt(s.every) + '</span>' : "") + '</span><button class="tick" data-tick="' + esc(s.id) + '" aria-label="Mark done: ' + esc(s.t) + '"></button></div>'; }).join("");
   // Groups, folded, open state remembered on this phone
   const open = aOpen(), grp = s => AGROUPS.includes(s.g) ? s.g : (/^cut-/.test(s.id) ? "Money" : "Other");
   $("admin-road").innerHTML = AGROUPS.map(g => { const items = live.filter(s => grp(s) === g && !uIds.has(s.id)).sort((a,b) => (rank[a.state]||0) - (rank[b.state]||0) || String(adminDue(a)||"9").localeCompare(String(adminDue(b)||"9")));
@@ -1291,11 +1351,13 @@ function renderFront(){
   // Four tiles
   const td = tonightDoc(), br = ((get("daily", todayIso()) || {}).breath || 0) >= 1, sc = scraps(), pie = pies(), lp = pie[0], low = lp ? pieLow(lp) : null, off = otSum(), run = otCfg().start;
   const four = [
-    '<a class="tnbar priv' + (td.done ? " ok" : "") + '" href="#tonight"><span><b>Tonight</b><span class="small">' + (td.done ? "saved" : "wins, thanks, who I'll be") + '</span></span><i>' + (td.done ? "✓" : "🌙") + '</i></a>',
-    '<button class="offrow brrow' + (br ? " ok" : "") + '" id="home-breathe2"><span>🌬️ Breathe</span><b>' + (br ? "done today ✓" : mmss(brWeek().target) + " ›") + '</b></button>',
+    '<a class="tnbar priv' + (td.done ? " ok" : "") + '" href="#tonight"><span><b>Tonight</b><span class="small">' + (td.done ? "saved" : NW[tnSize()] + (tnSize() === 1 ? " win, " : " wins, ") + NW[tnSize()] + " thanks, " + NW[tnSize()] + (tnSize() === 1 ? " line" : " lines")) + '</span></span><i>' + (td.done ? "✓" : "🌙") + '</i></a>',
+    '<button class="offrow brrow' + (br ? " ok" : "") + '" id="home-breathe2"><span>🌬️ Breathe</span><b>' + (br ? "done today ✓" : mmss(brNow()) + " ›") + '</b></button>',
     '<a class="tile3 wintile" href="#wins"><span class="jarart">' + JAR + '</span><div class="n">Wins</div></a>',
-    '<a class="tile3 priv" href="#pie"><div class="hd"><span>Pie of life</span><span>›</span></div><div><div class="n">' + (lp ? pieAvg(lp) : "Score it") + '</div><div class="small">' + (low ? "thinnest: " + esc(low[1].toLowerCase()) : "one minute") + '</div></div></a>'];
-  $("home-day").innerHTML = four.slice(0,2).join(""); $("home-four").innerHTML = four.slice(2).join("") + '<button class="offrow" id="home-offgo"><span>📵 Offline this week</span><b>' + (run ? "running now" : (off ? otTxt(off) : "0h") + " of " + otGoal() + "h") + ' ›</b></button>';
+    '<a class="tile3 priv pietile" href="#pie"><div class="hd"><span>Pie of life</span><span>›</span></div>' + (lp ? '<div class="pt">' + pieMini(lp.s) + '<span><b>' + pieAvg(lp) + '</b><small>out of 10</small></span></div>' : '<div class="n">Score it</div>') + '<div class="small">' + (low ? "average of 8 slices" : "one minute") + '</div></a>'];
+  const sun = dayNow().getDay() === 0 && !(lp && lp.id === todayIso()); $("home-pie").hidden = !sun;
+  if (sun) $("home-pie").innerHTML = pieMini(lp ? lp.s : Object.fromEntries(PIE.map(([k]) => [k,5]))) + '<span><b>Sunday. How full is your life?</b><span class="small">Eight slices, one minute' + (lp ? ". Last time " + pieAvg(lp) + " out of 10" : "") + '</span></span>';
+  $("home-day").innerHTML = four.slice(0,2).join(""); $("home-four").innerHTML = four.slice(2).join("");
 }
 document.addEventListener("click", e => {
   const k = e.target.closest("[data-dk]"); if (k){ dropKind = k.dataset.dk; renderFront(); padLook(); $("drop-t").focus(); return; }
@@ -1307,6 +1369,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-bdone]")){ const on = abz().done !== todayIso(); update("meta","abz",{done:on ? todayIso() : ""}); xpTick("abz-" + todayIso(), on, {key:"abz", label:"Today's step · " + String(abz().b || "").slice(0,40), xp:10}, e.target); return; }
   if (e.target.closest("#home-abz")){ const z = abz(); ["z","b"].forEach(x => { $("z-" + x).value = z[x] || ""; }); $("zsheet").hidden = false; return; }
   if (e.target.closest("#home-breathe2")){ brOpen(); return; }
+  if (e.target.closest("#home-pie")){ location.hash = "#pie"; return; }
   if (e.target.closest("#home-offgo")){ renderOfftime(); $("home-otToast").textContent = ""; $("osheet").hidden = false; return; }
   if (e.target.closest("#drop-x")){ dropClear(); return; }
 });
@@ -1394,9 +1457,10 @@ const PIE = [["family","Family"],["love","Love"],["friends","Friends"],["body","
 const pies = () => all("pie").sort((a,b) => b.id.localeCompare(a.id));
 const pieAvg = p => (PIE.reduce((a,[k]) => a + (Number(p.s[k])||0), 0)/PIE.length).toFixed(1), pieLow = p => PIE.slice().sort((a,b) => (p.s[a[0]]||0) - (p.s[b[0]]||0))[0];
 let pieD = null;
+const pieMini = s => '<svg class="piem" viewBox="-60 -60 120 120" aria-hidden="true">' + PIE.map(([k],i) => { const a = -Math.PI/2 + i*Math.PI/4, b = a + Math.PI/4, q = R0 => "M0 0L" + (R0*Math.cos(a)).toFixed(1) + " " + (R0*Math.sin(a)).toFixed(1) + "A" + R0 + " " + R0 + " 0 0 1 " + (R0*Math.cos(b)).toFixed(1) + " " + (R0*Math.sin(b)).toFixed(1) + "Z"; return '<path d="' + q(58) + '" fill="rgba(225,255,240,.07)"/><path d="' + q(Math.max(4, 5.8*(s[k]||0))) + '" fill="' + PIEC[i] + '" stroke="#04130f"/>'; }).join("") + '</svg>';
 function pieSvg(s, prev){ const R = 118, n = PIE.length, arc = (i,r) => { const a0 = -Math.PI/2 + i*2*Math.PI/n, a1 = a0 + 2*Math.PI/n; return "M0 0L" + (r*Math.cos(a0)).toFixed(1) + " " + (r*Math.sin(a0)).toFixed(1) + "A" + r + " " + r + " 0 0 1 " + (r*Math.cos(a1)).toFixed(1) + " " + (r*Math.sin(a1)).toFixed(1) + "Z"; };
   return '<svg viewBox="-165 -148 330 296" width="100%" role="img" aria-label="' + PIE.map(([k,t]) => t + " " + (s[k]||0)).join(", ") + '">' + PIE.map(([k,t],i) => { const am = -Math.PI/2 + (i+.5)*2*Math.PI/n, lx = 126*Math.cos(am), ly = 134*Math.sin(am) + 4; return '<path d="' + arc(i,R) + '" fill="rgba(225,255,240,.05)" stroke="rgba(225,255,240,.14)"/><path d="' + arc(i, Math.max(6, R*(s[k]||0)/10)) + '" fill="' + PIEC[i] + '" fill-opacity=".85" stroke="#04130f" stroke-width="1.5"/>' + (prev ? '<path d="' + arc(i, R*(prev[k]||0)/10) + '" fill="none" stroke="#fff" stroke-dasharray="3 4" stroke-opacity=".7"/>' : "") + '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (Math.cos(am) > .5 ? "start" : Math.cos(am) < -.5 ? "end" : "middle") + '" fill="currentColor" font-size="12.5">' + t + '</text>'; }).join("") + '</svg>'; }
-function pieDraw(){ const P = pies(), prev = P.find(p => p.id !== todayIso()), low = pieLow({s:pieD}), touched = pieD._t || P.length; const s = Object.assign({}, pieD); delete s._t; $("pie-svg").innerHTML = pieSvg(s, prev && prev.s); $("pie-read").textContent = touched ? "Thinnest slice: " + low[1] + ". Pick one small thing for it this week." + (prev ? " Dotted line: " + fmt(prev.id) + "." : "") : "Move each slider. First number that comes is the right one."; }
+function pieDraw(){ const P = pies(), prev = P.find(p => p.id !== todayIso()), low = pieLow({s:pieD}), touched = pieD._t || P.length; const s = Object.assign({}, pieD); delete s._t; $("pie-svg").innerHTML = pieSvg(s, prev && prev.s); $("pie-avg").textContent = pieAvg({s}); $("pie-read").textContent = touched ? "Thinnest slice: " + low[1] + ". Pick one small thing for it this week." + (prev ? " Dotted line: " + fmt(prev.id) + "." : "") : "Move each slider. First number that comes is the right one."; }
 function renderPie(){ const P = pies(), last = P[0]; if (!pieD) pieD = Object.assign({}, last ? last.s : Object.fromEntries(PIE.map(([k]) => [k,5])));
   $("pie-when").textContent = last ? "last: " + fmt(last.id) : "first time"; if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pk)) $("pie-rows").innerHTML = PIE.map(([k,t],i) => '<label class="pierow"><span><i style="background:' + PIEC[i] + '"></i>' + t + '</span><input type="range" min="1" max="10" step="1" value="' + pieD[k] + '" data-pk="' + k + '" aria-label="' + t + '" style="accent-color:' + PIEC[i] + '"><b>' + pieD[k] + '</b></label>').join(""); pieDraw(); }
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.pk; if (!k) return; pieD[k] = Number(e.target.value); pieD._t = 1; e.target.nextElementSibling.textContent = e.target.value; pieDraw(); });
@@ -1408,7 +1472,7 @@ const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:r
 function tidyToggles(){ document.querySelectorAll("details > summary:not(.tg):not(.hrow)").forEach(sm => { sm.classList.add("tg"); sm.querySelectorAll("span").forEach(sp => { if (/^\s*[▾▴]\s*$/.test(sp.textContent)) sp.remove(); }); sm.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[▾▴]\s*$/, ""); }); }); }
 function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (route === "money" && !moneyOpen){ $("v-money").hidden = true; return; } (R[route] || renderHome)(); tidyToggles(); hydrateFiles(); growAll(); }); }
 /* Writing feels like Notes: every box grows with the words, nothing scrolls inside a small window. */
-function grow(t){ if (t.classList.contains("padt") || !t.offsetParent) return; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+function grow(t){ if (t.dataset.wr || t.classList.contains("padt") || !t.offsetParent) return; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
 function growAll(){ document.querySelectorAll("textarea").forEach(grow); }
 document.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") grow(e.target); });
 document.addEventListener("focusin", e => { if (e.target.tagName === "TEXTAREA") grow(e.target); });
