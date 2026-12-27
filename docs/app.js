@@ -969,10 +969,11 @@ $("wrapov").addEventListener("click", e => { if (!wrD) return; const back = e.cl
    meta/think.topics [{id, name, line, threads}]: the four things everything files under. He never files anything himself. */
 let openTheme = null, justSaved = null, thinkI = 0;
 const cards = () => all("thinkcards").filter(c => !c.done).sort((a,b) => (a.order||0) - (b.order||0));
-function thinkSave(id, t){ const c = get("thinkcards", id); if (!c || !t) return; const at = nowIso(), n = (c.takes || []).length;
+function thinkSave(id, t){ if (id.startsWith("room:")) return roomSave(id.slice(5), t); const c = get("thinkcards", id); if (!c || !t) return; const at = nowIso(), n = (c.takes || []).length;
   update("thinkcards", id, {takes:(c.takes || []).concat([{t, at}])}); add("thoughts", {t, at, date:todayIso(), thread:c.thread || "", src:"think", card:id, filedBy:"claude", ok:true});
   xpTick("tc-" + id, true, {key:"answer", label:"Thought it through: " + String(c.title).slice(0,40), xp:10}, null); $("think-toast").textContent = n ? "Added." : "Kept. +10"; }
 function renderThink(){
+  renderRoom();
   renderJar(); const meta = get("meta","think") || {}, C = cards(), thoughts = all("thoughts"); if (thinkI >= C.length) thinkI = 0; const c = C[thinkI];
   $("think-n").textContent = C.length > 1 ? (thinkI + 1) + " of " + C.length : "";
   $("think-card").innerHTML = c ? '<div class="serif tct">' + esc(c.title) + '</div><p class="tcr">' + esc(c.read) + '</p>' +
@@ -1007,6 +1008,38 @@ document.addEventListener("click", e => {
   if (e.target.id === "tsheet" || e.target.id === "tsheet-done"){ openTheme = null; render(); return; }
 
 });
+
+/* ---------- The Room (27 Dec 2026, his ask: the people he looks up to, weighing in on Think) ----------
+   Nothing here talks to an AI. Claude prepares each one from his notes. room/<id> {date, q, line, voices:[{who, tag, tone, t, p, src, url, own}], land, ask, takes, thread, seen, done}
+   meta/room.seats {<who>: {n, img, ini, box:[width, left, top]}, all % of the circle, so every head is the same size and centred}. The last seat at the table is always his. */
+let rmD = null, rmI = -1, rmRaf = 0;
+const roomNow = () => all("room").filter(x => !x.done && x.voices).sort((a,b) => String(b.date).localeCompare(String(a.date)))[0];
+const seatOf = k => (((get("meta","room") || {}).seats) || {})[k] || {n:k};
+const faceHtml = k => { const s = k === "me" ? {ini:"You"} : seatOf(k); return '<i class="rf' + (k === "me" ? " me" : "") + '"><em>' + esc(s.ini || String(s.n).slice(0,1)) + '</em>' + (s.img ? '<img src="' + esc(s.img) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()" ' + (s.box ? 'style="width:' + s.box.map(Number).join("%;left:").replace(/;left:([^;]+)$/, ";top:$1") + '%"' : 'style="width:100%;height:100%;object-fit:cover"') + '>' : "") + '</i>'; };
+function renderRoom(){ const d = roomNow(), E = $("room-card"); E.hidden = !d; if (!d) return; const k = (d.takes || []).slice(-1)[0];
+  E.innerHTML = '<div class="lab"><span>The Room</span>' + (d.seen ? "" : '<span class="rmnew">New</span>') + '</div><div class="rmstack">' + d.voices.map(v => faceHtml(v.who)).join("") + '</div><div class="serif tct">' + esc(d.q) + '</div>' +
+    (k ? '<div class="tcme"><p>' + esc(k.t) + '</p><span>' + esc(fmt(k.at)) + '</span></div>' : '<p class="tcr">' + esc(d.line) + '</p>') + '<button class="btn ' + (k ? "" : "solid ") + 'rmgo" id="rm-open" type="button">' + (k ? "Go back in" : "Step in") + '</button>'; }
+function roomSave(id, t){ const d = get("room", id); if (!d || !t) return; const at = nowIso(), n = (d.takes || []).length;
+  update("room", id, {takes:(d.takes || []).concat([{t, at}])}); add("thoughts", {t, at, date:todayIso(), thread:d.thread || "", src:"room", card:id, filedBy:"claude", ok:true});
+  xpTick("rm-" + id, true, {key:"answer", label:"The Room: " + String(d.q).slice(0,40), xp:10}, null); rmClose(); $("think-toast").textContent = n ? "Added." : "Kept. +10"; }
+function rmPaint(){ rmRaf = 0; if (!rmD) return; const sl = $("rm-sl"), w = sl.clientWidth || 1, p = sl.scrollLeft / w, A = $("rm-arc"), W = A.clientWidth, R = Math.min(W, 460) * .66, N = rmD.voices.length;
+  [...A.children].forEach((b,i) => { const d = i - p, a = Math.abs(d), g = d * .47, off = a > 2.6; b.style.transform = "translate(" + (W/2 - 44 + Math.sin(g) * R).toFixed(1) + "px," + ((1 - Math.cos(g)) * R * .82).toFixed(1) + "px) scale(" + Math.max(.6, 1 - a * .26).toFixed(3) + ")"; b.style.opacity = off ? 0 : Math.max(.45, 1 - a * .22); b.style.visibility = off ? "hidden" : ""; });
+  const i = Math.max(0, Math.min(N, Math.round(p))); if (i !== rmI){ rmI = i; [...A.children].forEach((b,j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-current", j === i); }); $("rm-n").textContent = i < N ? (i + 1) + " of " + N : "Your turn"; } }
+function rmOpen(){ const d = roomNow(); if (!d) return; rmD = d; rmI = -1; $("rm-q").textContent = d.q;
+  $("rm-arc").innerHTML = d.voices.map(v => v.who).concat(["me"]).map((k,i) => '<button type="button" class="rmseat" data-rmi="' + i + '">' + faceHtml(k) + '<span>' + esc(k === "me" ? "Your seat" : seatOf(k).n) + '</span></button>').join("");
+  $("rm-sl").innerHTML = d.voices.map(v => { const s = seatOf(v.who), safe = /^https:\/\//.test(v.url || ""); return '<section class="rms"><div class="rmw"><b>' + esc(s.n) + '</b><span class="rmt ' + esc(v.tone || "") + '">' + esc(v.tag) + '</span></div><p class="rmb">' + esc(v.t) + '</p><p class="rmp">' + esc(v.p) + '</p><p class="rmsrc">' + (v.own ? "From " + esc(v.src) : "Claude's reading, not their words · " + (safe ? '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.src) + '</a>' : esc(v.src))) + '</p></section>'; }).join("") +
+    '<section class="rms"><div class="rmw"><b>Where it lands</b></div><p class="rmp land">' + esc(d.land) + '</p><p class="rmb">' + esc(d.ask) + '</p><button class="padopen" id="rm-write" type="button"><span>' + ((d.takes || []).length ? "Add to it" : "Write") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></section>';
+  $("rm").hidden = false; document.body.classList.add("padon"); $("rm-sl").scrollLeft = 0; rmPaint(); if (!d.seen) update("room", d.id, {seen:true}); track("tap","room.open"); }
+function rmClose(){ if (!rmD) return; rmD = null; $("rm").hidden = true; document.body.classList.remove("padon"); }
+$("rm-x").addEventListener("click", rmClose);
+$("rm-sl").addEventListener("scroll", () => { if (!rmRaf) rmRaf = requestAnimationFrame(rmPaint); }, {passive:true});
+$("rm-sl").addEventListener("scrollend", rmPaint);
+$("rm-sl").addEventListener("keydown", e => { const k = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (k){ e.preventDefault(); rmGo(rmI + k); } });
+const rmGo = i => $("rm-sl").scrollTo({left:i * $("rm-sl").clientWidth, behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+window.addEventListener("resize", () => { if (rmD){ $("rm-sl").scrollLeft = Math.max(0, rmI) * $("rm-sl").clientWidth; rmPaint(); } });
+window.addEventListener("hashchange", rmClose);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("pad").hidden) rmClose(); });
+document.addEventListener("click", e => { if (e.target.closest("#rm-open")) return rmOpen(); const s = e.target.closest("[data-rmi]"); if (s) return rmGo(Number(s.dataset.rmi)); if (e.target.closest("#rm-write") && rmD) padOpen({card:"room:" + rmD.id, q:rmD.ask}); });
 
 /* ---------- People ---------- */
 const openGifts = () => all("giftIdeas").filter(g => !g.given && !g.bought).sort((a,b) => String(b.at).localeCompare(String(a.at)));
@@ -1288,7 +1321,7 @@ function padLook(){ $("drop-kinds").hidden = !!padS.card; $("pad-bar").hidden = 
 function padFit(){ const v = window.visualViewport, p = $("pad"); if (!v || p.hidden) return; p.style.height = v.height + "px"; p.style.top = v.offsetTop + "px"; }
 if (window.visualViewport){ visualViewport.addEventListener("resize", padFit); visualViewport.addEventListener("scroll", padFit); }
 function padOpen(o){ padS = o; if (o.kind) dropKind = o.kind; if (!o.card) renderFront(); padLook(); $("pad").hidden = false; document.body.classList.add("padon"); $("pad-toast").textContent = ""; const t = $("drop-t"); t.value = ls(padKey()) || ""; padFit(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
-function padClose(){ if (rec) rec.stop(); $("drop-t").blur(); $("pad").hidden = true; document.body.classList.remove("padon"); if (padS && padS.book) dropClear(); }
+function padClose(){ if (rec) rec.stop(); $("drop-t").blur(); $("pad").hidden = true; document.body.classList.toggle("padon", !!rmD); if (padS && padS.book) dropClear(); }
 $("drop-t").addEventListener("input", () => ls(padKey(), $("drop-t").value));
 function dropClear(){ if (dropUrl) URL.revokeObjectURL(dropUrl); dropBlob = null; dropFt = ""; dropUrl = ""; $("drop-img").value = ""; $("drop-prev").hidden = true; $("drop-prev").innerHTML = ""; }
 function dropShow(){ dropUrl = URL.createObjectURL(dropBlob); $("drop-prev").hidden = false; $("drop-prev").innerHTML = (dropFt === "aud" ? '<audio controls src="' + dropUrl + '"></audio>' : '<img alt="" src="' + dropUrl + '">') + '<button type="button" class="x" id="drop-x" aria-label="Remove">×</button>'; }
