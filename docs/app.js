@@ -836,16 +836,16 @@ document.addEventListener("submit", async e => { if (e.target.id !== "insp-form"
 /* ---------- Cookie jar (29 Nov 2026, his ask from Goggins' Can't Hurt Me: open it, see every win) ---------- */
 const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Heart"};
 function cjList(){ return ((get("meta","cookies") || {}).list) || []; }
-function renderJar(){ const n = cjList().length; if ($("cj-count")) $("cj-count").textContent = n + (n === 1 ? " cookie" : " cookies") + " inside · tap to open"; }
+function renderJar(){ const n = scraps().length; if ($("cj-count")) $("cj-count").textContent = n + (n === 1 ? " cookie" : " cookies") + " inside · tap to open"; }
 let cjOrder = [], cjI = 0;
-function cjShow(){ const L = cjList(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
+function cjShow(){ const L = scraps(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
   if (cjI >= cjOrder.length){ cjOrder = L.map((_,i) => i).sort(() => Math.random() - .5); cjI = 0; }
   const x = L[cjOrder[cjI++]] || L[0], c = $("cj-card");
-  c.innerHTML = '<span class="cjtag">🍪 ' + esc(CJ_TAG[x.a] || "Win") + (x.d ? " · " + esc(x.d) : "") + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
+  c.innerHTML = '<span class="cjtag">🍪 ' + esc(CJ_TAG[x.a] || "Win") + " · " + esc(x.dl || fmt(x.date)) + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
   c.classList.remove("in"); void c.offsetWidth; c.classList.add("in"); }
 function cjBurst(){ const b = $("cj-burst"); b.innerHTML = Array.from({length:9}, (_,i) => '<i style="--dx:' + Math.round((Math.random()-.5)*260) + 'px;--dy:' + Math.round(-90 - Math.random()*170) + 'px;--r:' + Math.round(Math.random()*540) + 'deg;animation-delay:' + (i*40) + 'ms">🍪</i>').join(""); }
-function cjRenderAll(){ const L = cjList(), groups = Object.keys(CJ_TAG).map(k => [k, L.filter(x => x.a === k)]).filter(([,g]) => g.length);
-  $("cj-list").innerHTML = '<div class="lab"><span>Every cookie</span><span>' + L.length + '</span></div>' + groups.map(([k,g]) => '<div class="cjg"><b>' + CJ_TAG[k] + '</b>' + g.map(x => '<div class="row"><span class="t">' + esc(x.t) + (x.n ? '<span>' + esc(x.n) + '</span>' : "") + '</span><span class="small">' + esc(x.d || "") + '</span></div>').join("") + '</div>').join("") +
+function cjRenderAll(){ const L = scraps();
+  $("cj-list").innerHTML = '<div class="lab"><span>Every win</span><span>' + L.length + '</span></div>' + L.map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
     '<form class="g" id="cj-form" autocomplete="off" style="margin-top:12px"><input class="field" id="cj-t" placeholder="A win worth keeping" aria-label="New cookie"><select class="field" id="cj-a" aria-label="Area" style="max-width:110px">' + Object.entries(CJ_TAG).map(([k,v]) => '<option value="' + k + '">' + v + '</option>').join("") + '</select><button class="btn solid" type="submit">Add · +5</button></form>'; }
 $("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
 $("cj-next").addEventListener("click", () => { cjBurst(); cjShow(); });
@@ -1220,13 +1220,18 @@ $("drop-form").addEventListener("submit", async e => { e.preventDefault(); if (d
 // Cookie jar entries carry loose dates ("29 Nov", "Oct", "since Oct"); all of them are from the 2026 season or later.
 function cookieIso(x){ if (x.at) return localIso(new Date(x.at)); const m = String(x.d || "").toLowerCase().match(/(\d{1,2})?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); return m ? "2026-" + pad(MON3.indexOf(m[2]) + 1) + "-" + pad(Number(m[1]) || 1) : "2026-10-01"; }
 function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).concat(cjList().map(x => ({t:x.t, n:x.n, date:cookieIso(x), dl:x.d, a:x.a, show:x.show}))).filter(x => !showing() || x.show).sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.at||"").localeCompare(String(a.at||""))); }
+// One jar (27 Dec 2026, his ask: "win jar should always update fast"): scraps and cookies are the same list everywhere, and every one can be deleted.
+const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
 let scMonth = "";
 function renderWins(){ const S = scraps(), ms = [...new Set(S.map(x => x.date.slice(0,7)))]; if (!ms.includes(scMonth)) scMonth = ms[0] || ""; const L = S.filter(x => x.date.slice(0,7) === scMonth);
   $("sc-count").textContent = S.length + " kept"; const mn = m => MONTHS[Number(m.slice(5)) - 1];
   $("sc-months").innerHTML = ms.map(m => '<button class="chip' + (m === scMonth ? " on" : "") + '" data-scm="' + m + '">' + mn(m) + '<span>' + S.filter(x => x.date.slice(0,7) === m).length + '</span></button>').join("");
-  $("sc-page").innerHTML = L.length ? '<section class="scpage"><h2>' + mn(scMonth) + '</h2><div class="scgrid">' + L.map((x,i) => '<article class="scrap s' + (i % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + (x.own ? '<button class="x" data-scx="' + esc(x.id) + '" aria-label="Remove ' + esc(x.t) + '">×</button>' : "") + '</small></article>').join("") + '</div></section><div class="toast" id="sc-toast" aria-live="polite"></div>' : '<div class="empty">Your first win goes here.</div>'; }
+  $("sc-page").innerHTML = L.length ? '<section class="scpage"><h2>' + mn(scMonth) + '</h2><div class="scgrid">' + L.map((x,i) => '<article class="scrap s' + (i % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + winX(x) + '</small></article>').join("") + '</div></section><div class="toast" id="sc-toast" aria-live="polite"></div>' : '<div class="empty">Your first win goes here.</div>'; }
 document.addEventListener("click", e => { const m = e.target.closest("[data-scm]"); if (m){ scMonth = m.dataset.scm; renderWins(); hydrateFiles(); return; }
-  const x = e.target.closest("[data-scx]"); if (x){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); setTimeout(() => { const T = $("sc-toast"); if (T) toast(T, "Removed.", () => set("scraps", id, keep)); }, 80); } });
+  const x = e.target.closest("[data-scx],[data-cjx]"); if (!x) return; const inJar = !!x.closest("#cj-list"); let undo;
+  if (x.dataset.scx){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); undo = () => set("scraps", id, keep); }
+  else { const old = cjList(), at = old.findIndex(c => c.t === x.dataset.cjx); if (at < 0) return; const c = old[at]; set("meta","cookies",{list:old.filter((_,i) => i !== at)}); undo = () => { const L = cjList().slice(); L.splice(at, 0, c); set("meta","cookies",{list:L}); }; }
+  cjOrder = []; cjI = 0; if (inJar) cjRenderAll(); setTimeout(() => { const T = $(inJar ? "cj-toast" : "sc-toast"); if (T) toast(T, "Removed.", () => { undo(); if (inJar) cjRenderAll(); }); }, 80); });
 
 /* ---------- Pie of life ---------- */
 const PIE = [["family","Family"],["love","Love"],["friends","Friends"],["body","Body"],["mind","Mind"],["work","Work"],["money","Money"],["fun","Fun"]], PIEC = ["#ff9f7a","#ff7d9c","#ffc76b","#6dffb0","#8fb8ff","#c7a4ff","#7fe3e0","#f3ef8b"];
