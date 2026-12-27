@@ -501,16 +501,17 @@ $("tn-done").addEventListener("click", () => {
 const PUSH_KEY = "BC__axCPawlhZYZnO_6SsEq8amzY7CgsHPgmz5wWwW9yrGIg91z2GQOzTASVrmisBevGaYG9XC6PHv4Gk9FLr6Y";
 const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const isIos = /iPhone|iPad/.test(navigator.userAgent), fromIcon = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-let nudgeSub = null, nudgeMsg = "", nudgeBusy = false;
+let nudgeSub = null, nudgeMsg = "", nudgeBusy = false, nudgeKnown = false; // known: this phone has been checked, so the card never flashes up when it is already on
 const nudgeId = s => "p-" + s.endpoint.replace(/[^A-Za-z0-9]/g, "").slice(-24);
 const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
 function nudgeDraw(){
-  const el = $("tn-nudge"), on = !!nudgeSub, no = canPush && Notification.permission === "denied";
-  el.hidden = !canPush && !isIos;
-  el.innerHTML = on ? '<div class="nudgeon"><span>🌙 20:30, your own words</span><button type="button" data-nudge="off">Turn off</button></div>'
-    : '<section class="panel nudge"><div class="serif">Your own words, at 20:30</div><p>' + (no ? "Your iPhone is blocking it. Open Settings, Notifications, Life OS, and allow them." : !canPush || (isIos && !fromIcon) ? "Open Life OS from its icon on your Home Screen to turn this on." : "One line you wrote yourself, only on nights you haven't written yet.") + '</p>' +
-      (no || !canPush || (isIos && !fromIcon) ? "" : '<button type="button" class="btn solid" data-nudge="on"' + (nudgeBusy ? " disabled" : "") + '>' + (nudgeBusy ? "One second" : "Turn it on") + '</button>') + '</section>';
-  if (nudgeMsg) el.insertAdjacentHTML("beforeend", '<div class="toast" aria-live="polite">' + esc(nudgeMsg) + '</div>');
+  const on = !!nudgeSub, no = canPush && Notification.permission === "denied", icon = canPush && !(isIos && !fromIcon), toast = nudgeMsg ? '<div class="toast" aria-live="polite">' + esc(nudgeMsg) + '</div>' : "";
+  const card = '<section class="panel nudge"><div class="serif">Your own words, at 20:30</div><p>' + (no ? "Your iPhone is blocking it. Open Settings, Notifications, Life OS, and allow them. Not in that list? Tell Claude." : !icon ? "Open Life OS from its icon on your Home Screen to turn this on." : "One line you wrote yourself, only on nights you haven't written yet. Your iPhone will ask, tap Allow.") + '</p>' +
+    (no || !icon ? "" : '<button type="button" class="btn solid" data-nudge="on"' + (nudgeBusy ? " disabled" : "") + '>' + (nudgeBusy ? "One second" : "Turn it on") + '</button>') + '</section>';
+  const t = $("tn-nudge"), hm = $("home-nudge"), known = nudgeKnown || !sb;
+  t.hidden = !known || (!canPush && !isIos); t.innerHTML = (on ? '<div class="nudgeon"><span>🌙 20:30, your own words</span><button type="button" data-nudge="off">Turn off</button></div>' : card) + toast;
+  // On Home only until it's on, then it leaves for good.
+  hm.hidden = !known || !icon || (on && !nudgeMsg); hm.innerHTML = (on ? "" : card) + toast;
 }
 async function nudgeKeep(){ const j = nudgeSub.toJSON(); const r = await sb.from("docs").upsert({col:"push", id:nudgeId(nudgeSub), data:{endpoint:j.endpoint, keys:j.keys, at:nowIso()}}); if (r.error) throw r.error; }
 async function nudgeOn(){
@@ -529,7 +530,7 @@ async function nudgeOn(){
 }
 async function nudgeOff(){ const s = nudgeSub; if (!s) return; nudgeSub = null; nudgeMsg = "Off."; del("push", nudgeId(s)); nudgeDraw(); try { await s.unsubscribe(); } catch(e){} }
 document.addEventListener("click", e => { const b = e.target.closest("[data-nudge]"); if (b) (b.dataset.nudge === "on" ? nudgeOn : nudgeOff)(); });
-async function nudgeCheck(){ if (!canPush || !session) return; try { const reg = await navigator.serviceWorker.ready; nudgeSub = await reg.pushManager.getSubscription(); if (nudgeSub && !get("push", nudgeId(nudgeSub))) await nudgeKeep(); } catch(e){} if (route === "tonight") nudgeDraw(); }
+async function nudgeCheck(){ if (!canPush || !session){ nudgeKnown = true; nudgeDraw(); return; } try { const reg = await navigator.serviceWorker.ready; nudgeSub = await reg.pushManager.getSubscription(); nudgeKnown = true; nudgeDraw(); if (nudgeSub && !get("push", nudgeId(nudgeSub))) await nudgeKeep(); } catch(e){} nudgeKnown = true; nudgeDraw(); }
 if (canPush) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go) location.hash = e.data.go; });
 
 /* ---------- Health ---------- */
@@ -909,7 +910,7 @@ document.addEventListener("submit", async e => { if (e.target.id !== "insp-form"
   try { const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(n.replace(/ /g,"_"))); if (r.ok){ const d = await r.json(); if (d.type !== "disambiguation"){ img = (d.originalimage || d.thumbnail || {}).source || ""; kind = d.description || ""; name = d.title || n; } } } catch(err){}
   const L = (((get("meta","inspire") || {}).list) || []).slice(); L.push({n:name, short:name, why, sig:why, move:"Why they inspire me", kind:kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Inspiration", img, tier:"gold", at:todayIso()}); set("meta","inspire",{list:L}); });
 
-/* ---------- Cookie jar (29 Nov 2026, his ask from Goggins' Can't Hurt Me: open it, see every win) ---------- */
+/* ---------- Cookie jar (29 Nov 2026, his ask: open it, see every win) ---------- */
 const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Heart"};
 function cjList(){ return ((get("meta","cookies") || {}).list) || []; }
 function renderJar(){ if ($("cj-count")) $("cj-count").textContent = "tap to open"; }
@@ -1224,6 +1225,7 @@ let todoMore = false;
 function todoRank(s){ if (s.top) return Number(s.top); const d = adminDue(s), k = d ? daysTo(d) : null, big = /tax|security/i.test(s.g || "") ? 0 : /money/i.test(s.g || "") ? 6 : 12;
   if (s.src === "drop") return 10; return 20 + big + (k == null ? 40 : k < 0 ? Math.min(20, -k) : k < 7 ? k : 30 + Math.min(60, k)); }
 function renderFront(){
+  nudgeDraw();
   $("home-kinds").innerHTML = DK.map(([k,n]) => '<button type="button" class="dk" data-dkopen="' + k + '">' + n + '</button>').join("");
   $("drop-kinds").innerHTML = DK.map(([k,n]) => '<button type="button" class="dk' + (k === dropKind ? " on" : "") + '" data-dk="' + k + '" aria-pressed="' + (k === dropKind) + '">' + n + '</button>').join("");
   // His own "who I want to be" lines from Tonight, a different one each time he opens the app.
