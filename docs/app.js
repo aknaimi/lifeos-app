@@ -75,7 +75,7 @@ async function pull(){
   const next = {};
   rows.forEach(r => { (next[r.col] = next[r.col] || {})[r.id] = r.data; });
   queue.forEach(w => { next[w.col] = next[w.col] || {}; if (w.op === "del") delete next[w.col][w.id]; else next[w.col][w.id] = w.data; });
-  store = next; pulled = true; persist(); render(); lockDraw();
+  store = next; const first = !pulled; pulled = true; persist(); render(); lockDraw(); if (first) nudgeCheck();
 }
 function live(){
   sb.channel("docs").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p => {
@@ -464,7 +464,7 @@ let tnDraft = null, tnTimer = 0;
 function renderTonight(){
   const d = todayIso(), doc = tonightDoc(d), done = tonightDays();
   if (!tnDraft || tnDraft.date !== d) tnDraft = {date:d, wins:(doc.wins||[]).slice(), grateful:(doc.grateful||[]).slice(), be:(doc.be||[]).slice()};
-  $("tn-date").textContent = dayName(d);
+  $("tn-date").textContent = dayName(d); nudgeDraw();
   const start = done[0] || d, s = new Date(start+"T12:00:00");
   const dayN = Math.min(30, Math.round((new Date(d+"T12:00:00") - s)/86400000) + 1);
   $("tn-day").textContent = "day " + dayN + " · " + done.length + " done";
@@ -495,6 +495,42 @@ $("tn-done").addEventListener("click", () => {
   if (gain > 0) pop(gain, $("tn-done"));
   $("tn-toast").textContent = gain > 0 ? "Saved. +" + gain + "." : "Saved.";
 });
+
+/* ---------- Evening nudge (27 Dec 2026, his yes) ----------
+   One notification at 20:30 carrying a line he wrote himself, only on nights Tonight isn't written. Sent by the tonight-nudge function; this part only turns it on for this phone. */
+const PUSH_KEY = "BC__axCPawlhZYZnO_6SsEq8amzY7CgsHPgmz5wWwW9yrGIg91z2GQOzTASVrmisBevGaYG9XC6PHv4Gk9FLr6Y";
+const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIos = /iPhone|iPad/.test(navigator.userAgent), fromIcon = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+let nudgeSub = null, nudgeMsg = "", nudgeBusy = false;
+const nudgeId = s => "p-" + s.endpoint.replace(/[^A-Za-z0-9]/g, "").slice(-24);
+const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+function nudgeDraw(){
+  const el = $("tn-nudge"), on = !!nudgeSub, no = canPush && Notification.permission === "denied";
+  el.hidden = !canPush && !isIos;
+  el.innerHTML = on ? '<div class="nudgeon"><span>🌙 20:30, your own words</span><button type="button" data-nudge="off">Turn off</button></div>'
+    : '<section class="panel nudge"><div class="serif">Your own words, at 20:30</div><p>' + (no ? "Your iPhone is blocking it. Open Settings, Notifications, Life OS, and allow them." : !canPush || (isIos && !fromIcon) ? "Open Life OS from its icon on your Home Screen to turn this on." : "One line you wrote yourself, only on nights you haven't written yet.") + '</p>' +
+      (no || !canPush || (isIos && !fromIcon) ? "" : '<button type="button" class="btn solid" data-nudge="on"' + (nudgeBusy ? " disabled" : "") + '>' + (nudgeBusy ? "One second" : "Turn it on") + '</button>') + '</section>';
+  if (nudgeMsg) el.insertAdjacentHTML("beforeend", '<div class="toast" aria-live="polite">' + esc(nudgeMsg) + '</div>');
+}
+async function nudgeKeep(){ const j = nudgeSub.toJSON(); const r = await sb.from("docs").upsert({col:"push", id:nudgeId(nudgeSub), data:{endpoint:j.endpoint, keys:j.keys, at:nowIso()}}); if (r.error) throw r.error; }
+async function nudgeOn(){
+  nudgeMsg = ""; const p = await Notification.requestPermission(); // must be the first thing after the tap, or iOS ignores it
+  if (p !== "granted"){ nudgeMsg = p === "denied" ? "" : "Not turned on. Tap again when you're ready."; nudgeDraw(); return; }
+  if (!sb || !session){ nudgeMsg = "You need to be online for this one."; nudgeDraw(); return; }
+  nudgeBusy = true; nudgeDraw(); let fresh = null;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    fresh = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:keyBytes(PUSH_KEY)});
+    nudgeSub = fresh; await nudgeKeep();
+    const r = await sb.functions.invoke("tonight-nudge", {body:{hello:true}});
+    nudgeMsg = !r.error && r.data && r.data.ok ? "On. The first one is on its way now." : "It's on, but the first one didn't send. Tell Claude.";
+  } catch(e){ if (fresh) fresh.unsubscribe().catch(() => {}); nudgeSub = null; nudgeMsg = "That didn't work. Try once more, then tell Claude."; }
+  nudgeBusy = false; nudgeDraw();
+}
+async function nudgeOff(){ const s = nudgeSub; if (!s) return; nudgeSub = null; nudgeMsg = "Off."; del("push", nudgeId(s)); nudgeDraw(); try { await s.unsubscribe(); } catch(e){} }
+document.addEventListener("click", e => { const b = e.target.closest("[data-nudge]"); if (b) (b.dataset.nudge === "on" ? nudgeOn : nudgeOff)(); });
+async function nudgeCheck(){ if (!canPush || !session) return; try { const reg = await navigator.serviceWorker.ready; nudgeSub = await reg.pushManager.getSubscription(); if (nudgeSub && !get("push", nudgeId(nudgeSub))) await nudgeKeep(); } catch(e){} if (route === "tonight") nudgeDraw(); }
+if (canPush) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go) location.hash = e.data.go; });
 
 /* ---------- Health ---------- */
 function weekDays(){ const m = dayNow(); m.setDate(m.getDate() - ((m.getDay()+6)%7)); return [...Array(7)].map((_,i) => { const d = new Date(m); d.setDate(m.getDate()+i); return d; }); }

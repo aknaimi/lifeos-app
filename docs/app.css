@@ -785,3 +785,7 @@ summary.hrow .rs::after{content:"›";display:inline-block;margin-left:10px;tran
 .greps{display:flex;gap:8px;flex-wrap:wrap}.greps input{width:58px;height:52px;box-sizing:border-box;border-radius:16px;border:0;background:#ff8a5c;color:#2a0f04;text-align:center;font:600 20px/1 var(--sans);-moz-appearance:textfield}.greps button{width:48px}
 .gkg input::-webkit-inner-spin-button,.greps input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .tre-keep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tre-keep button{font:inherit;color:inherit;background:rgba(255,255,255,.04);border:1px solid rgba(255,230,160,.18);border-radius:14px;padding:10px 2px;cursor:pointer}.tre-keep b{display:block;font-weight:500;font-size:15px}.tre-keep span{font-size:11.5px;opacity:.65}.tre-keep button.on{background:#fff3c4;color:#2a1f05;border-color:#fff3c4}
+
+/* ---------- Evening nudge (27 Dec 2026) ---------- */
+.nudge .serif{font-size:27px;line-height:1.15}.nudge p{margin:6px 0 14px;color:var(--muted);font-size:14px}.nudge .btn{width:100%;min-height:46px}
+.nudgeon{display:flex;justify-content:space-between;align-items:center;padding:0 6px;font-size:13px;color:var(--muted)}.nudgeon button{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:13px;min-height:44px;cursor:pointer}
