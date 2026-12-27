@@ -291,9 +291,6 @@ function tonightDoc(d){ return get("tonight", d || todayIso()) || {}; }
 function tonightDays(){ return all("tonight").filter(t => t.done).map(t => t.id).sort(); }
 function wakeUntil(){ return home().wakeUntil || ""; }
 
-const HAB_DEF = [{id:"phone21",t:"Phone off 21:00",em:"📵"},{id:"stop18",t:"Stop at 18:00",em:"🛑"},{id:"read20",t:"Read 20 pages",em:"📖"},{id:"nophone",t:"Phone-free hour",em:"🌅"}];
-const habits = () => { const m = get("meta","habits"); return m && Array.isArray(m.items) ? m.items : HAB_DEF; };
-let habEdit = null;
 function renderHome(){
   renderFront();
   { const L = gvLoops(), wk = L.filter(l => l.late || l.soon).length, lt = L.filter(l => l.late).length; $("home-gravity").innerHTML = '<div class="lab"><span>🌌 Gravity</span><span>open at 20:00</span></div><div class="focus-s">' + (wk ? wk + (wk === 1 ? " thing" : " things") + " falling in this week" : "Nothing falling in this week") + '</div><div class="small">' + (lt ? lt + " late · " : "") + 'land it, push it, or let it go</div>'; }
@@ -314,12 +311,6 @@ function renderHome(){
 
   renderWrapBanner();
 
-  // Daily habits
-  const hb = habits(), hd = (get("daily", todayIso()) || {}).done || [], wkIsos = weekDays().map(localIso).filter(d => d <= todayIso());
-  $("home-daily").innerHTML =
-    '<div class="lab"><span>Daily · ' + hb.filter(x => hd.includes(x.id)).length + ' of ' + hb.length + ' today</span><button class="link" id="home-editHabs">Edit</button></div><div class="habs">' +
-    hb.map(x => { const on = hd.includes(x.id), n = wkIsos.filter(d => ((get("daily", d) || {}).done || []).includes(x.id)).length;
-      return '<button class="hab' + (on ? " on" : "") + '" data-hab="' + esc(x.id) + '" aria-pressed="' + on + '"><span class="hc">' + esc(x.em || "•") + '</span><span class="hn">' + esc(x.t) + '</span><span class="hw">' + n + ' of ' + wkIsos.length + '</span></button>'; }).join("") + '</div>';
   renderOfftime();
   // Quests (only this week's; stale ones hide until Saturday)
   const q = questsNow(), qd = get("quests", mon) || {}, qdone = qd.done || [];
@@ -356,12 +347,6 @@ document.addEventListener("click", e => {
     toast($("home-offToast"), esc(r.name) + (n[id] > 1 ? ", " + n[id] + " this week" : "") + ". +10.", () => { const w2 = Object.assign({}, get("offline", mon) || {}), n2 = Object.assign({}, w2.n || {}), ws2 = Object.assign({}, w2.wins || {}), l2 = [].concat(ws2[id] || []), last = l2.pop();
       if (last) del("wins", last); n2[id] = Math.max(0, (n2[id] || 1) - 1); ws2[id] = l2; w2.n = n2; w2.wins = ws2; if (!n2[id]) w2.done = (w2.done || []).filter(x => x !== id); set("offline", mon, w2); });
     return; }
-  const hbb = e.target.closest("[data-hab]");
-  if (hbb && hbb.dataset.hab === "breath" && !((get("daily", todayIso()) || {}).done || []).includes("breath")){ brOpen(); return; }
-  if (hbb){ const d = todayIso(), cur = Object.assign({date:d}, get("daily", d) || {}), done = (cur.done || []).slice(), i = done.indexOf(hbb.dataset.hab); const hid = hbb.dataset.hab, hdef = habits().find(x => x.id === hid) || {t:hid}; if (i >= 0) done.splice(i,1); else done.push(hid); cur.done = done; set("daily", d, cur);
-    const dup = hid.startsWith("read") && all("wins").some(w => w.key === "read" && w.date === d && !String(w.id||"").startsWith("hab-"));
-    if (!dup) xpTick("hab-" + hid + "-" + d, i < 0, {key:"habit", label:hdef.t, xp:5}, hbb); else if (i < 0) pop("✓", hbb); return; }
-  if (e.target.closest("#home-editHabs")){ habEdit = habits().map(x => Object.assign({}, x)); habRender(); $("hsheet").hidden = false; return; }
   const sh = e.target.closest("[data-shop]"); if (sh){ const it = get("shop", sh.dataset.shop); if (!it) return; update("shop", sh.dataset.shop, {done:!it.done, doneAt:it.done ? "" : nowIso()});
     if (!it.done){ const u = ((get("meta","shopUsual") || {}).items || []).filter(t => t.toLowerCase() !== it.t.toLowerCase()); set("meta","shopUsual",{items:[it.t].concat(u).slice(0,30)}); } return; }
   const sa = e.target.closest("[data-shopadd]"); if (sa){ if (!shopHas(sa.dataset.shopadd)) add("shop", {t:sa.dataset.shopadd, done:false, at:nowIso()}); return; }
@@ -446,7 +431,7 @@ async function brGo(){ const c = brCfg(), pat = BR_PAT[c.p].ph, mins = c.m === "
 function brStop(){ clearTimeout(brT); clearInterval(brTick); brT = brTick = null; try { brLock && brLock.release(); } catch(e){} brLock = null; }
 function brDone(full){ const mins = Math.round((Date.now() - brStart)/6000)/10; brStop(); if (full) brTone("end");
   if (mins >= 1){ const d = todayIso(), cur = Object.assign({date:d}, get("daily", d) || {}), done = (cur.done || []).slice();
-    if (habits().some(x => x.id === "breath") && !done.includes("breath")) done.push("breath");
+    if (!done.includes("breath")) done.push("breath");
     cur.done = done; cur.breath = Math.round(((cur.breath || 0) + mins)*10)/10; set("daily", d, cur); xpTick("hab-breath-" + d, true, {key:"habit", label:"Breathwork", xp:5}, null); }
   $("br-word").textContent = mins >= 1 ? (full ? "Done. " : "Stopped. ") + Math.round(mins) + " min" : "Stopped"; $("br-left").textContent = mins >= 1 ? "Breathwork ticked for today" : "Under a minute, nothing logged";
   $("br-orb").style.transitionDuration = "1.5s"; $("br-orb").classList.remove("big"); $("br-run").hidden = true;
@@ -464,11 +449,6 @@ $("bsheet").addEventListener("click", e => {
   if (e.target.closest("#br-stop")){ brDone(false); return; }
   if (e.target.closest("#br-close") || e.target === $("bsheet")){ if (brT) brDone(false); brStop(); $("bsheet").hidden = true; }
 });
-function habRender(){ $("hsheet-rows").innerHTML = habEdit.map((x,i) => '<div class="er"><input class="field" data-hi="' + i + '" data-hf="em" value="' + esc(x.em || "") + '" aria-label="Emoji" style="width:56px;text-align:center"><input class="field" data-hi="' + i + '" data-hf="t" value="' + esc(x.t) + '" aria-label="Habit"><button class="x" data-hdel="' + i + '" aria-label="Remove ' + esc(x.t) + '">×</button></div>').join(""); }
-$("hsheet-rows").addEventListener("input", e => { const i = e.target.dataset.hi; if (i != null) habEdit[i][e.target.dataset.hf] = e.target.value; });
-$("hsheet-rows").addEventListener("click", e => { const d = e.target.closest("[data-hdel]"); if (d){ habEdit.splice(Number(d.dataset.hdel),1); habRender(); } });
-$("hsheet-add").addEventListener("click", () => { habEdit.push({id:"h" + rid().slice(0,6), t:"New habit", em:"⭐"}); habRender(); const f = $("hsheet-rows").querySelectorAll("[data-hf=t]"); f[f.length-1].select(); });
-$("hsheet-done").addEventListener("click", () => { if (habEdit) set("meta","habits",{items:habEdit.filter(x => String(x.t).trim()).map(x => ({id:x.id || "h" + rid().slice(0,6), t:String(x.t).trim(), em:String(x.em || "").trim()})), updated:todayIso()}); habEdit = null; $("hsheet").hidden = true; });
 /* Edit win buttons */
 let editRows = null;
 function sheetRender(){ $("sheet-rows").innerHTML = editRows.map((w,i) => '<div class="er"><input class="field" data-ei="' + i + '" data-ef="label" value="' + esc(w.label) + '" aria-label="Win name"><input class="field" data-ei="' + i + '" data-ef="xp" value="' + esc(w.xp) + '" inputmode="numeric" aria-label="XP"><button class="x" data-edel="' + i + '" aria-label="Remove ' + esc(w.label) + '">×</button></div>').join(""); }
