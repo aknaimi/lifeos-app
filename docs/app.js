@@ -460,40 +460,56 @@ $("sheet-done").addEventListener("click", closeSheet);
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 
 /* ---------- Tonight ---------- */
-let tnDraft = null, tnTimer = 0;
-function renderTonight(){
-  const d = todayIso(), doc = tonightDoc(d), done = tonightDays();
-  if (!tnDraft || tnDraft.date !== d) tnDraft = {date:d, wins:(doc.wins||[]).slice(), grateful:(doc.grateful||[]).slice(), be:(doc.be||[]).slice()};
-  $("tn-date").textContent = dayName(d); nudgeDraw();
-  const start = done[0] || d, s = new Date(start+"T12:00:00");
-  const dayN = Math.min(30, Math.round((new Date(d+"T12:00:00") - s)/86400000) + 1);
-  $("tn-day").textContent = "day " + dayN + " · " + done.length + " done";
-  $("tn-dots").innerHTML = [...Array(30)].map((_,i) => { const di = new Date(s); di.setDate(s.getDate()+i); const iso = localIso(di); return '<i class="' + (done.includes(iso) ? "ok" : iso === d ? "now" : iso < d ? "miss" : "") + '" title="' + iso + '"></i>'; }).join("");
-  const N = {wins:5, grateful:5, be:5};
-  // Who do I want to be: he writes them out himself each night; the faint hint in each box is his own line from the last night he wrote one.
-  const lastBe = (all("tonight").filter(t => t.id < d && (t.be||[]).some(Boolean)).sort((a,c) => c.id.localeCompare(a.id))[0] || {}).be || [];
-  const hint = (k, i) => k === "be" && lastBe[i] ? lastBe[i] : (i+1) + ".";
-  const box = (k, el) => { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tk === k) return; $(el).innerHTML = [...Array(N[k])].map((_,i) => '<textarea class="nline" rows="1" data-tk="' + k + '" data-ti="' + i + '" placeholder="' + esc(hint(k, i)) + '" aria-label="Line ' + (i+1) + '" autocapitalize="sentences" enterkeyhint="next">' + esc(tnDraft[k][i] || "") + '</textarea>').join(""); };
-  box("wins","tn-wins"); box("grateful","tn-grat"); box("be","tn-be");
-  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length, bn = tnDraft.be.filter(x => x && x.trim()).length;
-  $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-bn").textContent = bn + " / 5";
-  $("tn-done").textContent = doc.done ? "Saved · +" + (doc.xp || 0) + " ✓ (tap to update)" : "Save tonight · +" + 2*(wn+gn+bn);
-  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && ((t.wins||[]).some(Boolean) || (t.grateful||[]).some(Boolean) || (t.be||[]).some(Boolean))).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + (t.wins||[]).filter(Boolean).length + ' wins · ' + (t.grateful||[]).filter(Boolean).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful], ["Who I want to be", t.be]].filter(([,l]) => (l||[]).some(Boolean)).map(([h,l]) => '<b>' + h + '</b>' + l.filter(Boolean).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
+/* His own line opens it, then one question at a time on one blank page, like Think (27 Dec 2026, his pick of three). A new line is a new entry; the first five of each count, +2 a line. */
+const TNQ = [["wins", "What went right today?", "Even something small"], ["grateful", "What are you grateful for?", "A person, a moment, a meal"], ["be", "Who do you want to be?", "I am…"]];
+let tnDraft = null, tnTimer = 0, tnStep = -1;
+const tnLines = a => (a || []).filter(x => x && x.trim());
+const tnCount = () => TNQ.reduce((s, q) => s + Math.min(5, tnLines(tnDraft[q[0]]).length), 0);
+function tnLoad(){ const d = todayIso(), doc = tonightDoc(d); if (!tnDraft || tnDraft.date !== d || (tnStep < 0 && !tnTimer)) tnDraft = {date:d, wins:(doc.wins || []).slice(), grateful:(doc.grateful || []).slice(), be:(doc.be || []).slice()}; }
+// The line on tonight's notification if one was sent, so the two match; otherwise one of his own, a different one each day.
+function tnLine(){
+  const p = get("meta","push") || {}, L = p.lines || [], sent = p.sent || {}, now = L.filter(x => sent[x.t] && localIso(new Date(sent[x.t])) === todayIso()).sort((a,b) => sent[b.t].localeCompare(sent[a.t]))[0]; if (now) return {x:now.t, d:now.d};
+  const seen = new Set(), P = all("tonight").sort((a,b) => a.id.localeCompare(b.id)).flatMap(t => tnLines(t.be).filter(x => x.trim().length > 7).map(x => ({x:x.trim(), d:t.id}))).filter(o => o.d < todayIso() && !seen.has(o.x.toLowerCase()) && seen.add(o.x.toLowerCase()));
+  return P.length ? P[Math.floor(new Date(todayIso() + "T12:00:00") / 86400000) % P.length] : null;
 }
-function tnSave(){ const d = tnDraft.date, cur = get("tonight", d) || {}; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, be:tnDraft.be, at:nowIso()})); }
-document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.tk; if (!k) return; tnDraft[k][Number(e.target.dataset.ti)] = e.target.value;
-  const wn = tnDraft.wins.filter(x => x && x.trim()).length, gn = tnDraft.grateful.filter(x => x && x.trim()).length, bn = tnDraft.be.filter(x => x && x.trim()).length; $("tn-wn").textContent = wn + " / 5"; $("tn-gn").textContent = gn + " / 5"; $("tn-bn").textContent = bn + " / 5"; $("tn-done").textContent = "Save tonight · +" + 2*(wn+gn+bn);
-  clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.tk){ e.preventDefault(); const n = e.target.nextElementSibling; if (n) n.focus(); else e.target.blur(); } });
-$("tn-done").addEventListener("click", () => {
-  const d = tnDraft.date, n = tnDraft.wins.slice(0,5).filter(x => x && x.trim()).length + tnDraft.grateful.slice(0,5).filter(x => x && x.trim()).length + tnDraft.be.slice(0,5).filter(x => x && x.trim()).length, cur = get("tonight", d) || {};
-  if (!n){ $("tn-toast").textContent = "Write one line, even a small one."; return; }
-  clearTimeout(tnTimer); const wid = "tonight-" + d, old = cur.win && cur.win !== wid ? get("wins", cur.win) : null, prev = cur.xp != null ? cur.xp : (old ? Number(old.xp)||0 : 0), xp = Math.max(2*n, prev), gain = xp - prev;
+function renderTonight(){
+  tnLoad(); const d = todayIso(), doc = tonightDoc(d), n = tonightDays().length, l = tnLine();
+  $("tn-date").textContent = dayName(d); nudgeDraw();
+  $("tn-line").textContent = l ? l.x : "What went right today?"; $("tn-from").textContent = l ? "You, " + new Date(l.d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long"}) : "";
+  $("tn-start").textContent = doc.done ? "Saved ✓ Add to it" : tnCount() ? "Carry on" : "Start tonight";
+  $("tn-day").textContent = n === 1 ? "1 so far" : n + " so far";
+  $("tn-past").innerHTML = all("tonight").filter(t => t.id !== d && TNQ.some(q => tnLines(t[q[0]]).length)).sort((a,c) => c.id.localeCompare(a.id)).slice(0,7).map(t => '<details class="past"><summary class="row"><span class="t">' + esc(dayName(t.id)) + '<span>' + tnLines(t.wins).length + ' wins · ' + tnLines(t.grateful).length + ' grateful</span></span><span>›</span></summary><div class="small pastlist">' + [["Wins", t.wins], ["Grateful for", t.grateful], ["Who I want to be", t.be]].filter(([,L]) => tnLines(L).length).map(([k,L]) => '<b>' + k + '</b>' + tnLines(L).map(x => '<div class="pl">· ' + esc(x) + '</div>').join("")).join("") + '</div></details>').join("") || '<div class="empty">Your past nights show here.</div>';
+}
+function tnSave(){ clearTimeout(tnTimer); tnTimer = 0; const d = tnDraft.date, cur = get("tonight", d) || {}; if (["wins","grateful","be"].every(k => JSON.stringify(tnLines(cur[k])) === JSON.stringify(tnLines(tnDraft[k])))) return; set("tonight", d, Object.assign({}, cur, {date:d, wins:tnLines(tnDraft.wins), grateful:tnLines(tnDraft.grateful), be:tnLines(tnDraft.be), at:nowIso()})); }
+function tnFit(){ const v = window.visualViewport, p = $("tnf"); if (!v || p.hidden) return; p.style.height = v.height + "px"; p.style.top = v.offsetTop + "px"; p.classList.toggle("kb", v.height < innerHeight - 120); }
+if (window.visualViewport){ visualViewport.addEventListener("resize", tnFit); visualViewport.addEventListener("scroll", tnFit); }
+function tnHint(){ if (tnStep > 2) return; const n = tnLines(tnDraft[TNQ[tnStep][0]]).length, all5 = tnCount(); $("tnf-hint").textContent = n ? n + (n === 1 ? " line" : " lines") : "A new line is a new one"; $("tnf-next").textContent = tnStep < 2 ? "Next" : all5 ? "Save tonight · +" + 2 * all5 : "Save tonight"; }
+// Called straight from a tap, so the keyboard opens at once and stays up from one question to the next.
+function tnGo(i){
+  tnStep = i; const end = i > 2, t = $("tnf-t"); $("tnf").hidden = false; document.body.classList.add("padon"); tnFit();
+  $("tnf").classList.toggle("done", end); $("tnf-end").hidden = !end; t.hidden = $("tnf-q").hidden = $("tnf-hint").hidden = end;
+  [...$("tnf-dots").children].forEach((x,k) => x.classList.toggle("on", k <= i)); $("tnf-n").textContent = end ? "" : (i + 1) + " of 3"; $("tnf-back").textContent = i === 0 ? "Close" : "Back"; $("tnf-back").style.visibility = end ? "hidden" : "";
+  if (end){ t.blur(); $("tnf-next").textContent = "Done"; return; }
+  const [k, q, ph] = TNQ[i], last = k === "be" ? tnLines((all("tonight").filter(x => x.id < tnDraft.date && tnLines(x.be).length).sort((a,c) => c.id.localeCompare(a.id))[0] || {}).be) : [];
+  $("tnf-q").textContent = q; t.setAttribute("aria-label", q); t.placeholder = last.length ? last.map(x => x.trim()).join("\n") : ph; t.value = tnLines(tnDraft[k]).join("\n"); t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 0; tnHint();
+}
+function tnClose(){ if (tnStep >= 0 && tnTimer) tnSave(); tnStep = -1; $("tnf-t").blur(); $("tnf").hidden = true; document.body.classList.remove("padon"); render(); }
+$("tn-start").addEventListener("click", () => tnGo(0));
+$("tnf-back").addEventListener("click", () => { tnSave(); if (tnStep <= 0) tnClose(); else tnGo(tnStep - 1); });
+$("tnf-t").addEventListener("input", e => { if (tnStep < 0 || tnStep > 2) return; tnDraft[TNQ[tnStep][0]] = e.target.value.split("\n"); tnHint(); clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && tnTimer) tnSave(); });
+window.addEventListener("hashchange", () => { if (tnStep >= 0 && route !== "tonight") tnClose(); });
+$("tnf-next").addEventListener("click", () => {
+  if (tnStep > 2){ tnClose(); location.hash = "#home"; return; }
+  if (tnStep < 2){ tnSave(); tnGo(tnStep + 1); return; }
+  const d = tnDraft.date, n = tnCount(), cur = get("tonight", d) || {};
+  if (!n){ $("tnf-hint").textContent = "Write one line first, even a small one."; return; }
+  clearTimeout(tnTimer); tnTimer = 0; const wid = "tonight-" + d, old = cur.win && cur.win !== wid ? get("wins", cur.win) : null, prev = cur.xp != null ? cur.xp : (old ? Number(old.xp) || 0 : 0), xp = Math.max(2*n, prev), gain = xp - prev;
   if (old) del("wins", cur.win);
   set("wins", wid, {key:"tonight", label:"Tonight · " + n + " lines", xp, date:d, at:nowIso(), synced:false});
-  set("tonight", d, Object.assign({}, cur, {date:d, wins:tnDraft.wins, grateful:tnDraft.grateful, be:tnDraft.be, done:true, xp, at:nowIso()}));
-  if (gain > 0) pop(gain, $("tn-done"));
-  $("tn-toast").textContent = gain > 0 ? "Saved. +" + gain + "." : "Saved.";
+  set("tonight", d, Object.assign({}, cur, {date:d, wins:tnLines(tnDraft.wins), grateful:tnLines(tnDraft.grateful), be:tnLines(tnDraft.be), done:true, xp, at:nowIso()}));
+  const N = tonightDays().length; $("tnf-sum").textContent = N + (N === 1 ? " night" : " nights") + " written. Phone down, sleep well.";
+  tnGo(3); if (gain > 0) pop(gain, $("tnf-next"));
 });
 
 /* ---------- Evening nudge (27 Dec 2026, his yes) ----------
