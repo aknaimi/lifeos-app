@@ -941,13 +941,15 @@ const CJ_TAG = {work:"Work", life:"Life", body:"Body", money:"Money", love:"Hear
 function cjList(){ return ((get("meta","cookies") || {}).list) || []; }
 function renderJar(){ if ($("cj-count")) $("cj-count").textContent = "tap to open"; }
 let cjOrder = [], cjI = 0;
-function cjShow(){ const L = scraps(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
+// The jar is proof for a down day: photos that only say where or when stay in the scrapbook (27 Dec 2026).
+const jarList = () => scraps().filter(x => x.src !== "photos" && !(x.own && x.file && (x.t === "A good one" || x.t === "Photo")));
+function cjShow(){ const L = jarList(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
   if (cjI >= cjOrder.length){ cjOrder = L.map((_,i) => i).sort(() => Math.random() - .5); cjI = 0; }
   const x = L[cjOrder[cjI++]] || L[0], c = $("cj-card");
   c.innerHTML = '<span class="cjtag">🍪 ' + esc(CJ_TAG[x.a] || "Win") + " · " + esc(x.dl || fmt(x.date)) + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
   c.classList.remove("in"); void c.offsetWidth; c.classList.add("in"); }
 function cjBurst(){ const b = $("cj-burst"); b.innerHTML = Array.from({length:9}, (_,i) => '<i style="--dx:' + Math.round((Math.random()-.5)*260) + 'px;--dy:' + Math.round(-90 - Math.random()*170) + 'px;--r:' + Math.round(Math.random()*540) + 'deg;animation-delay:' + (i*40) + 'ms">🍪</i>').join(""); }
-function cjRenderAll(){ const L = scraps();
+function cjRenderAll(){ const L = jarList();
   $("cj-list").innerHTML = '<div class="lab"><span>Every win</span></div>' + L.map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
     '<form class="g" id="cj-form" autocomplete="off" style="margin-top:12px"><input class="field" id="cj-t" placeholder="A win worth keeping" aria-label="New cookie"><select class="field" id="cj-a" aria-label="Area" style="max-width:110px">' + Object.entries(CJ_TAG).map(([k,v]) => '<option value="' + k + '">' + v + '</option>').join("") + '</select><button class="btn solid" type="submit">Add · +5</button></form>'; }
 $("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
