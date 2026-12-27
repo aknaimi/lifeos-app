@@ -517,9 +517,7 @@ $("tn-done").addEventListener("click", () => {
 });
 
 /* ---------- Health ---------- */
-let pick = null, draft = {}, strEx = null;
 function weekDays(){ const m = dayNow(); m.setDate(m.getDate() - ((m.getDay()+6)%7)); return [...Array(7)].map((_,i) => { const d = new Date(m); d.setDate(m.getDate()+i); return d; }); }
-function lastFor(n){ const sets = all("sets").sort((a,b) => String(b.at).localeCompare(String(a.at))); for (const s of sets){ const e = (s.ex||[]).find(x => x.n === n && x.kg != null); if (e) return e; } return null; }
 function spark(pts, opts){
   if (pts.length < 2) return '<div class="empty" style="padding:14px 0">' + (opts.empty || "Log twice and your line appears here.") + '</div>';
   const W = 300, H = 80, xs = pts.map((_,i) => i/(pts.length-1)*W), vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), rng = (hi - lo) || 1;
@@ -608,7 +606,7 @@ const SESS = ["gym","run","padel"];
 function tes(d){ const f = get("fuel", d) || {}; return {train:all("wins").some(w => SESS.includes(w.key) && w.date === d) ? 1 : 0, eat:MEALS.filter(m => f[m]).length / 3, sleep:f.slept ? 1 : 0}; }
 const ringSvg = (v, big) => '<svg viewBox="-120 -120 240 240" aria-hidden="true">' + TES.map(([k,,c,r0]) => { const L = 2*Math.PI*r0; return '<circle r="' + r0 + '" fill="none" stroke="' + c + '" stroke-opacity=".16" stroke-width="' + (big ? 19 : 21) + '"/>' + (v[k] ? '<circle class="rg" r="' + r0 + '" fill="none" stroke="' + c + '" stroke-width="' + (big ? 19 : 21) + '" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + (L * (1 - v[k])).toFixed(1) + '" style="--L:' + L.toFixed(1) + '"/>' : ""); }).join("") + '</svg>';
 let heroSig = "";
-function bodyHero(b, gyms, wk, nextGym){ const t = todayIso(), r = get("meta","run"), v = tes(t), runs = all("wins").filter(x => x.key === "run" && x.run), n = TES.filter(x => v[x[0]] >= 1).length;
+function bodyHero(b, gyms, wk){ const t = todayIso(), r = get("meta","run"), v = tes(t), runs = all("wins").filter(x => x.key === "run" && x.run), n = TES.filter(x => v[x[0]] >= 1).length;
   const w = r && r.plan ? r.plan[Math.max(0, r.plan.findIndex((x,i) => !r.plan[i+1] || r.plan[i+1].mon > t))] : null, nr = w && t <= r.race ? w.runs.find(x => !runs.some(y => y.run === x.id)) : null, pc = r && r.plan ? runPaces(r) : {}, dl = r ? daysTo(r.race) : -1;
   if (n < 3 && get("wins", "daywon-" + t)){ del("wins", "daywon-" + t); if (/train|sleep/i.test(abz().b || "")) update("meta","abz",{done:""}); }
   const sub = {train:v.train ? "done" : "today", eat:Math.round(v.eat*3) + " of 3 meals", sleep:v.sleep ? "slept well" : "last night"}, sig = JSON.stringify(v);
@@ -621,37 +619,91 @@ function bodyHero(b, gyms, wk, nextGym){ const t = todayIso(), r = get("meta","r
 function wonCheck(){ const v = tes(todayIso()); if (v.train < 1 || v.eat < 1 || v.sleep < 1) return; const id = "daywon-" + todayIso(); if (get("wins", id)) return;
   xpTick(id, true, {key:"daywon", label:"Day won: train, eat, sleep", xp:10}, $("body-today")); const z = abz(); if (/train|sleep/i.test(z.b || "") && z.done !== todayIso()) update("meta","abz",{done:todayIso()}); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-tes]"); if (!b) return; const k = b.dataset.tes, d = todayIso(), v = tes(d);
-  if (k === "train"){ if (v.train){ toast($("body-toast"), "Already in. Undo it under Run or Gym."); return; } $("trsheet").hidden = false; return; }
+  if (k === "train"){ if (v.train){ toast($("body-toast"), "Already in for today."); return; } $("trsheet").hidden = false; return; }
   const cur = Object.assign({}, get("fuel", d) || {}, {date:d});
   if (k === "sleep"){ cur.slept = !cur.slept; set("fuel", d, cur); xpTick("slept-" + d, cur.slept, {key:"slept", label:"Slept well", xp:5}, b); }
   else { const m = MEALS.find(x => !cur[x]); if (m){ cur[m] = true; set("fuel", d, cur); xpTick("fuel-" + m + "-" + d, true, {key:"fuel", label:"Fuel · " + m[0].toUpperCase() + m.slice(1), xp:2}, b); toast($("body-toast"), m[0].toUpperCase() + m.slice(1) + " in.", () => { const c = Object.assign({}, get("fuel", d)); c[m] = false; set("fuel", d, c); xpTick("fuel-" + m + "-" + d, false, {}, null); }); } else { $("hr-food").open = true; $("hr-food").scrollIntoView({behavior:"smooth", block:"center"}); } }
   wonCheck(); });
 $("trsheet").addEventListener("click", e => { if (e.target.id === "trsheet" || e.target.closest("[data-trx]")){ $("trsheet").hidden = true; return; } const b = e.target.closest("[data-trk]"); if (!b) return; $("trsheet").hidden = true;
-  if (b.dataset.trk === "log"){ $("body-gym").open = true; $("body-gym").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if (b.dataset.trk === "log"){ gymOpen(-1); return; }
   const k = b.dataset.trk, nm = {gym:"Gym", run:"Run", padel:"Padel"}[k], wid = add("wins", {key:k, label:nm, xp:20, date:todayIso(), at:nowIso(), synced:false}); pop(20, $("body-today")); toast($("body-toast"), nm + " in. +20", () => del("wins", wid)); wonCheck(); });
 document.addEventListener("click", e => { const h = e.target.closest("[data-hopen]"); if (!h) return; const d = $(h.dataset.hopen); d.open = true; setTimeout(() => d.scrollIntoView({behavior:"smooth", block:"start"}), 40); });
+/* Gym, his way (27 Dec 2026: "come up with basically my own thing"). Any exercise, one weight, reps set by set. One doc per day: sets/gym-<date> {date, at, ex:[{n, kg, r:[12,10,8], reps, m?}]}.
+   The body lights up where he trained this week. The old fixed plan form was never used once; its exercises live on as suggestions. */
+const MUS = [["shoulders","Shoulders"],["chest","Chest"],["biceps","Biceps"],["triceps","Triceps"],["back","Back"],["abs","Abs"],["glutes","Glutes"],["quads","Quads"],["hams","Hamstrings"],["calves","Calves"]], mNameG = Object.fromEntries(MUS);
+const MRX = [[/leg raise|crunch|plank|\babs?\b|sit.?up|core|hollow/i,["abs"]],[/calf|calves/i,["calves"]],[/leg curl|hamstring|nordic/i,["hams"]],[/romanian|\brdl\b|deadlift/i,["hams","glutes","back"]],[/hip thrust|glute|kickback/i,["glutes"]],[/squat|lunge|leg press|leg ext|step.?up/i,["quads","glutes"]],
+  [/face pull|rear delt|reverse fly/i,["shoulders","back"]],[/lat(eral)?s? ?raise|front raise|shoulder|military|overhead|arnold|upright|\bohp\b/i,["shoulders"]],[/tricep|push.?down|skull|\bdips?\b|close.?grip/i,["triceps"]],[/curl|bicep/i,["biceps"]],[/bench|chest|\bfly|flies|flye|push.?up|press.?up|incline|\bpec/i,["chest","triceps"]],[/row|pull.?down|pull.?up|chin.?up|\blats?\b|\bback\b/i,["back","biceps"]]];
+const musOf = e => { if (e.m && e.m.length) return e.m; const out = []; MRX.forEach(([x,m]) => { if (x.test(e.n || "") && (!out.length || /\+|&| and /.test(e.n))) m.forEach(y => { if (!out.includes(y)) out.push(y); }); }); return out; };
+const gymId = () => "gym-" + todayIso(), gymDoc = () => get("sets", gymId()) || {ex:[]}, repsOf = e => e.r || (e.reps != null ? [e.reps] : []);
+const lastEx = (n, before) => { const k = String(n || "").trim().toLowerCase(); if (!k) return null; for (const s of all("sets").filter(x => x.date < before).sort((a,b) => String(b.date).localeCompare(String(a.date)))){ const e = (s.ex || []).find(x => String(x.n).toLowerCase() === k); if (e) return Object.assign({date:s.date}, e); } return null; };
+function gymLoad(isos){ const L = {}; all("sets").filter(s => isos.includes(s.date)).forEach(s => (s.ex || []).forEach(e => { const n = repsOf(e).length; musOf(e).forEach((m,i) => { L[m] = (L[m] || 0) + (i ? n/2 : n); }); })); return L; }
+function bodySvg(L, now){
+  const g = (m, d) => { const v = L[m] || 0; return '<g class="mu' + (v ? " on" : "") + (now.includes(m) ? " now" : "") + '" style="--o:' + (v ? (.45 + .55 * Math.min(1, v/9)).toFixed(2) : 0) + '">' + d + '<g transform="scale(-1,1)">' + d + '</g></g>'; };
+  const b = d => '<g class="mu">' + d + '<g transform="scale(-1,1)">' + d + '</g></g>', p = d => '<path d="' + d + '"/>';
+  const head = '<ellipse class="hd" cx="0" cy="15" rx="10.5" ry="13"/>' + b(p("M0 29 L6 28 Q7 35 17 38 L0 40Z")), fore = b(p("M37 88 Q46 88 47 98 Q49 112 47 125 Q44 129 41 125 Q36 106 37 88Z") + p("M41.5 129 Q46 128 47.5 132 Q48 141 44 143 Q40 141 41.5 129Z")), foot = b(p("M9 244 L18 244 Q22 250 20 253 L8 253Z"));
+  const delt = "M19 39.5 Q32 37 36.5 47 Q39 55 37 63 Q31 60 28 53 Q25 45 19 39.5Z", arm = "M30 60 Q37 64 40 72 Q42 80 40.5 86 L35 86.5 Q29 76 30 60Z";
+  const front = head + g("shoulders", p(delt)) + g("chest", p("M1.2 43 Q12 39 19 42.5 Q26 49 27.5 57 Q21 67 10 65.5 Q3 65 1.2 61Z")) + g("biceps", p(arm)) + fore +
+    g("abs", p("M1.2 69 L10 68.5 Q12 73 10.8 77.5 L1.2 78Z") + p("M1.2 80.5 L10.8 80 Q12 84.500 10.8 89 L1.2 89.500Z") + p("M1.2 92 L10.6 91.5 Q11.500 97 10 102 L1.2 103Z") + p("M1.2 105.5 L9.500 104.500 Q8.500 116 1.2 123Z")) + b(p("M13.5 69 Q21 68 25.5 62 Q26 80 21.500 95 Q22 103 24.500 109 Q17 112 12.500 107 Q14.500 88 13.500 69Z")) +
+    g("quads", p("M3 127 Q12 117 25 113 Q32 135 27.500 160 Q25 176 21 183 L11 183 Q3 160 3 127Z")) + b(p("M11 187 L21 187 Q25 200 22 217 Q20 234 17.500 241 L11 241 Q8 215 11 187Z")) + foot;
+  const back = head + g("shoulders", p(delt)) + g("back", p("M1.2 43 Q10 42 18 42.500 Q27 50 28.500 60 Q27 78 18 94 Q10 98 1.2 99Z")) + g("triceps", p(arm)) + fore + b(p("M1.2 102 Q12 101 19.500 97 Q21 103 24 109 Q12 108 1.2 114Z")) +
+    g("glutes", p("M1.500 118 Q12 110 25 113 Q30 128 25.500 139 Q13 146 2 139Z")) + g("hams", p("M3 144 Q14 148 27.500 142 Q29 160 21.500 184 L11.500 184 Q4 165 3 144Z")) + g("calves", p("M11 188 L21.500 188 Q27 201 22.500 219 Q20 233 17.500 241 L11.500 241 Q6 212 11 188Z")) + foot;
+  return '<svg class="bmap" viewBox="0 0 240 258" role="img" aria-label="Muscles trained this week"><g transform="translate(60,0)">' + front + '</g><g transform="translate(180,0)">' + back + '</g></svg>';
+}
+const joinAnd = a => a.length < 2 ? a.join("") : a.slice(0,-1).join(", ") + " and " + a[a.length-1];
+let gymSig = "";
+function renderGym(){
+  const D = gymDoc(), isos = weekDays().map(localIso), L = gymLoad(isos), ex = D.ex || [], now = [...new Set(ex.flatMap(e => musOf(e).slice(0,1)))], names = Object.entries(L).filter(x => x[1] >= 2).sort((a,b) => b[1] - a[1]).map(x => mNameG[x[0]].toLowerCase()).slice(0,3);
+  const days = new Set(all("sets").filter(s => isos.includes(s.date) && (s.ex || []).length).map(s => s.date)).size, cap = t => t[0].toUpperCase() + t.slice(1), top = now.map(m => mNameG[m].toLowerCase());
+  const row = (e,i) => { const R = repsOf(e), mx = Math.max(12, ...R), l = lastEx(e.n, todayIso()), up = l && ((e.kg || 0) > (l.kg || 0) || ((e.kg || 0) === (l.kg || 0) && R.reduce((a,b) => a+b, 0) > repsOf(l).reduce((a,b) => a+b, 0)));
+    return '<button type="button" class="gex" data-gex="' + i + '"><span class="gt"><b>' + esc(e.n) + '</b><span>' + (e.kg ? esc(e.kg) + " kg" : "Bodyweight") + (up ? ' · <em>▲ better than last time</em>' : "") + '</span></span><span class="gbars">' + R.map(n => '<i style="height:' + Math.round(20 + 28 * n/mx) + 'px">' + esc(n) + '</i>').join("") + '</span></button>'; };
+  const html = '<div class="lab"><span>Gym</span><span>' + (days ? days + (days === 1 ? " day" : " days") + " this week" : "this week") + '</span></div>' + bodySvg(L, now) +
+    '<div class="rgh gh">' + (ex.length ? (top.length ? cap(joinAnd(top.slice(0,3))) + ", done." : "Session in.") : names.length ? cap(joinAnd(names)) + " lit." : "Light it up.") + '</div>' +
+    ex.map(row).join("") + '<button type="button" class="btn' + (ex.length ? "" : " solid") + '" data-gadd="1" style="width:100%;margin-top:14px">' + (ex.length ? "+ Another exercise" : "+ Add what I did") + '</button>';
+  if (html !== gymSig || !$("body-gym").firstChild){ $("body-gym").innerHTML = html; gymSig = html; }
+}
+let gs = {i:-1, r:[12,10,8], m:[]};
+function gymDraw(){
+  const n = $("gs-n").value, auto = musOf({n}), l = lastEx(n, todayIso());
+  $("gs-mw").hidden = !n.trim() || !!auto.length; $("gs-m").innerHTML = MUS.map(([k,t]) => '<button type="button" class="chip sm' + (gs.m.includes(k) ? " on" : "") + '" data-gm="' + k + '">' + t + '</button>').join("");
+  $("gs-last").textContent = l ? "Last time, " + fmt(l.date) + ": " + (l.kg ? l.kg + " kg · " : "") + repsOf(l).join(", ") : "";
+}
+function gymReps(){ $("gs-r").innerHTML = gs.r.map((v,i) => '<input type="number" inputmode="numeric" min="0" data-gr="' + i + '" value="' + esc(v) + '" aria-label="Reps in set ' + (i+1) + '">').join("") + (gs.r.length < 8 ? '<button type="button" data-grp="1" aria-label="One more set">+</button>' : "") + (gs.r.length > 1 ? '<button type="button" data-grp="-1" aria-label="One set less">−</button>' : ""); }
+function gymOpen(i){
+  const e = i >= 0 ? (gymDoc().ex || [])[i] : null; gs = {i:e ? i : -1, r:e ? repsOf(e).slice() : [12,10,8], m:e && e.m ? e.m.slice() : []};
+  $("gs-h").textContent = e ? "Fix it" : "What did you do?"; $("gs-n").value = e ? e.n : ""; $("gs-kg").value = e && e.kg ? e.kg : ""; $("gs-del").hidden = !e; $("gs-toast").textContent = "";
+  const seen = {}, mine = all("sets").sort((a,b) => String(b.date).localeCompare(String(a.date))).flatMap(s => (s.ex || []).map(x => x.n)), plan = ((get("meta","body") || {}).plan || []).flatMap(p => (p.exercises || []).flatMap(x => String(x.n).split(" + ")));
+  $("gs-sug").hidden = !!e; $("gs-sug").innerHTML = mine.concat(plan).filter(n => { const k = String(n).toLowerCase(); if (seen[k] || (gymDoc().ex || []).some(x => String(x.n).toLowerCase() === k)) return false; return (seen[k] = 1); }).slice(0,14).map(n => '<button type="button" class="chip sm" data-gsug="' + esc(n) + '">' + esc(n[0].toUpperCase() + n.slice(1)) + '</button>').join("");
+  gymReps(); gymDraw(); $("gymsheet").hidden = false;
+}
+function gymWrite(ex){
+  const id = gymId(), d = todayIso(), had = all("wins").some(w => w.key === "gym" && w.date === d);
+  if (!ex.length){ del("sets", id); if (get("wins", id)) xpTick(id, false, {}, null); return; }
+  set("sets", id, {date:d, at:(get("sets", id) || {}).at || nowIso(), session:"own", ex});
+  if (!had) xpTick(id, true, {key:"gym", label:"Gym", xp:20}, $("body-today")); wonCheck();
+}
+$("gs-n").addEventListener("input", gymDraw);
+$("gs-r").addEventListener("input", e => { const i = e.target.closest("[data-gr]"); if (i) gs.r[Number(i.dataset.gr)] = i.value; });
+$("gymsheet").addEventListener("click", e => {
+  const T = s => e.target.closest(s); let b;
+  if (e.target.id === "gymsheet" || T("#gs-close")){ $("gymsheet").hidden = true; return; }
+  if ((b = T("[data-gsug]"))){ const n = b.dataset.gsug, l = lastEx(n, todayIso()); $("gs-n").value = n; if (l){ $("gs-kg").value = l.kg || ""; gs.r = repsOf(l).slice(); gs.m = l.m ? l.m.slice() : []; gymReps(); } gymDraw(); return; }
+  if ((b = T("[data-gm]"))){ const k = b.dataset.gm; gs.m = gs.m.includes(k) ? gs.m.filter(x => x !== k) : gs.m.concat(k); gymDraw(); return; }
+  if ((b = T("[data-gkg]"))){ $("gs-kg").value = Math.max(0, (parseFloat($("gs-kg").value) || 0) + Number(b.dataset.gkg)) || ""; return; }
+  if ((b = T("[data-grp]"))){ if (b.dataset.grp === "1") gs.r.push(gs.r[gs.r.length-1]); else gs.r.pop(); gymReps(); return; }
+  if (T("#gs-del")){ const old = (gymDoc().ex || []).slice(); gymWrite(old.filter((_,i) => i !== gs.i)); $("gymsheet").hidden = true; toast($("body-toast"), "Deleted.", () => gymWrite(old)); return; }
+  if (T("#gs-save")){ const n = $("gs-n").value.trim(), kg = parseFloat($("gs-kg").value), r = gs.r.map(Number).filter(x => x > 0);
+    if (!n){ $("gs-toast").textContent = "Give it a name first."; $("gs-n").focus(); return; } if (!r.length){ $("gs-toast").textContent = "Add the reps for at least one set."; return; }
+    const x = {n:n[0].toUpperCase() + n.slice(1), kg:kg > 0 ? kg : null, r, reps:r[0]}; if (!musOf({n}).length && gs.m.length) x.m = gs.m;
+    const ex = (gymDoc().ex || []).slice(); if (gs.i >= 0) ex[gs.i] = x; else ex.push(x); gymWrite(ex); $("gymsheet").hidden = true; }
+});
+document.addEventListener("click", e => { const a = e.target.closest("[data-gadd]"), x = e.target.closest("[data-gex]"); if (a) gymOpen(-1); else if (x) gymOpen(Number(x.dataset.gex)); });
 function renderBody(){
   renderRun();
   const b = get("meta","body") || {}, days = weekDays(), isos = days.map(localIso);
   const gyms = all("wins").filter(w => w.key === "gym" || w.key === "padel" || w.key === "run"), wk = gyms.filter(g => isos.includes(g.date));
   $("body-updated").textContent = b.updated ? "Updated " + b.updated : "";
   $("body-week").innerHTML = days.map(d => { const di = localIso(d), fut = di > todayIso(); return '<div class="rday' + (di === todayIso() ? " today" : "") + (fut ? " fut" : "") + '">' + ringSvg(tes(di)) + '<span>' + d.toLocaleDateString("en-GB",{weekday:"narrow"}) + '</span></div>'; }).join("");
-  const plan = b.plan || [], lastG = gyms.filter(g => g.session).sort((a,c) => String(c.at).localeCompare(String(a.at)))[0];
-  let ni = plan.findIndex(p => p.id === (lastG ? lastG.session : b.lastSession)); ni = plan.length ? (ni + 1) % plan.length : -1;
-  const sel = plan.find(p => p.id === pick) || plan[ni];
-  $("body-gymLab").textContent = plan[ni] ? "Next: " + (plan[ni].short || plan[ni].id) : "";
-  bodyHero(b, gyms, wk, plan[ni]);
-  $("body-picks").innerHTML = plan.map((p,i) => '<button class="pick' + (sel && p.id === sel.id ? " on" : "") + '" data-pick="' + esc(p.id) + '"><b>' + esc(p.id) + '</b><span>' + esc(i === ni ? "Next up" : (p.short || "")) + '</span></button>').join("");
-  if (!document.activeElement || !document.activeElement.classList.contains("num"))
-    $("body-ex").innerHTML = sel ? (sel.exercises || []).map(e => { const l = lastFor(e.n), d = draft[e.n] || {}, beat = l && d.kg != null && d.reps != null && d.kg !== "" && d.reps !== "" && (d.kg > l.kg || (d.kg >= l.kg && d.reps > l.reps));
-      return '<div class="ex' + (beat ? " beat" : "") + '" data-exn="' + esc(e.n) + '"><span class="t">' + esc(e.n) + '<span>' + esc(e.s) + (l ? " · last " + l.kg + " kg × " + l.reps : " · first time: set your baseline") + '</span></span><span style="display:flex;gap:6px">' + (l ? '<button class="same' + (d.kg === l.kg && d.reps === l.reps ? " on" : "") + '" data-same="' + esc(e.n) + '" aria-label="Same as last time for ' + esc(e.n) + '">✓</button>' : "") + '<input class="num" data-n="' + esc(e.n) + '" data-f="kg" type="number" step="0.5" inputmode="decimal" placeholder="kg" aria-label="' + esc(e.n) + ' kg" value="' + esc(d.kg ?? "") + '"><input class="num" data-n="' + esc(e.n) + '" data-f="reps" type="number" inputmode="numeric" placeholder="reps" aria-label="' + esc(e.n) + ' reps" value="' + esc(d.reps ?? "") + '" style="width:58px"></span></div>'; }).join("") : '<div class="empty">Your plan shows here after the first sync.</div>';
-  // Strength line
-  const names = [...new Set(plan.flatMap(p => (p.exercises||[]).map(e => e.n)))];
-  if (!strEx || !names.includes(strEx)) strEx = names[0];
-  const pts = all("sets").sort((a,c) => String(a.at).localeCompare(String(c.at))).map(s => { const e = (s.ex||[]).find(x => x.n === strEx && x.kg != null); return e ? {d:s.date, v:e.kg} : null; }).filter(Boolean);
-  $("body-strN").textContent = pts.length >= 2 ? (pts[pts.length-1].v - pts[0].v >= 0 ? "+" : "") + (pts[pts.length-1].v - pts[0].v) + " kg since " + fmt(pts[0].d) : "";
-  $("body-chart").innerHTML = spark(pts, {label:strEx + " weight over time", empty:"Log " + esc(strEx || "an exercise") + " twice and your strength line appears here."});
-  $("body-strPick").innerHTML = names.map(n => '<button class="chip sm' + (n === strEx ? " on" : "") + '" data-str="' + esc(n) + '">' + esc(n) + '</button>').join("");
+  bodyHero(b, gyms, wk); renderGym();
   // Fuel
   const F = [{k:"wcr",t:"Morning water + creatine 10 g"},{k:"breakfast",t:"Breakfast"},{k:"lunch",t:"Lunch"},{k:"dinner",t:"Dinner"},{k:"shake",t:"Protein yogurt"}];
   const td = get("fuel", todayIso()) || {};
@@ -662,23 +714,9 @@ function renderBody(){
   $("body-kgNow").textContent = ws.length ? ws[ws.length-1].kg + " kg · " + fmt(ws[ws.length-1].date) : "";
   $("body-wchart").innerHTML = spark(ws.map(w => ({d:w.date, v:w.kg})), {label:"Weight over time", empty:"Two Saturdays in, your weight line appears here."});
   $("body-rules").innerHTML = (b.rules || []).map(r => '<div class="row" style="display:block"><b style="font-weight:500">' + esc(r.t) + '</b><div class="small">' + esc(r.w || "") + '</div></div>').join("");
-  return sel;
 }
 document.addEventListener("click", e => {
-  const sm = e.target.closest("[data-same]"); if (sm){ const l = lastFor(sm.dataset.same); if (!l) return; const d = draft[sm.dataset.same] || {}; draft[sm.dataset.same] = (d.kg === l.kg && d.reps === l.reps) ? {} : {kg:l.kg, reps:l.reps}; render(); return; }
-  const p = e.target.closest("[data-pick]"); if (p){ pick = p.dataset.pick; draft = {}; render(); return; }
-  const s = e.target.closest("[data-str]"); if (s){ strEx = s.dataset.str; render(); return; }
   const f = e.target.closest("[data-fuel]"); if (f){ const d = todayIso(), cur = Object.assign({}, get("fuel", d) || {}); cur[f.dataset.fuel] = !cur[f.dataset.fuel]; cur.date = d; set("fuel", d, cur); xpTick("fuel-" + f.dataset.fuel + "-" + d, cur[f.dataset.fuel], {key:"fuel", label:"Fuel · " + f.textContent.replace(/^✓ /,""), xp:2}, f); }
-});
-$("body-ex").addEventListener("input", e => { const i = e.target.closest(".num"); if (!i) return; (draft[i.dataset.n] = draft[i.dataset.n] || {})[i.dataset.f] = i.value === "" ? "" : Number(i.value);
-  const row = i.closest(".ex"), l = lastFor(i.dataset.n), d = draft[i.dataset.n]; row.classList.toggle("beat", !!(l && d.kg !== "" && d.reps !== "" && d.kg != null && d.reps != null && (d.kg > l.kg || (d.kg >= l.kg && d.reps > l.reps)))); });
-$("body-finish").addEventListener("click", () => {
-  const sel = renderBody(); if (!sel) return;
-  const ex = []; document.querySelectorAll("#body-ex .num[data-f=kg]").forEach(i => { const r = document.querySelector('#body-ex .num[data-f=reps][data-n="' + CSS.escape(i.dataset.n) + '"]'); const kg = i.value === "" ? null : Number(i.value), reps = r && r.value !== "" ? Number(r.value) : null; if (reps != null || kg != null) ex.push({n:i.dataset.n, kg, reps}); });
-  const at = nowIso(), sid = add("sets", {date:todayIso(), at, session:sel.id, ex});
-  const wid = add("wins", {key:"gym", label:"Gym · " + sel.id, session:sel.id, xp:20, date:todayIso(), at, synced:false});
-  draft = {}; pick = null; pop(20, $("body-finish"));
-  toast($("body-toast"), esc(sel.id) + " logged, " + ex.length + " exercises. +20 XP", () => { del("wins", wid); del("sets", sid); });
 });
 $("body-saveKg").addEventListener("click", () => { const v = parseFloat($("body-kg").value);
   if (!(v >= 40 && v <= 150)){ $("body-kgToast").textContent = "Enter your weight in kg, like 76.4."; return; }
@@ -695,7 +733,7 @@ let moMonth = null;
    All after tax; only "invoiced" is before tax (forecast.aside is set aside). No ceiling: the ladder
    always shows the next rung above where you are. */
 const e50 = n => (n < 0 ? "−€" : "€") + Math.abs(Math.round(n / 50) * 50).toLocaleString("en-GB");
-let treOpen = false, trePick = "likely";
+let treOpen = false, treKeep = null;
 function treProject(F, inv){
   const buys = all("buys"), set = F.set || "2026-12-20";
   const off = m => buys.filter(b => !b.plan && (b.date || "") >= set && (m === 0 ? b.date < "2027-01" : (b.date || "").slice(0,7) === "2027-" + String(m).padStart(2,"0"))).reduce((a,b) => a + (b.eur || 0), 0);
@@ -707,24 +745,24 @@ const k1 = n => (n < 0 ? "−€" : "€") + Math.abs(Math.round(n / 1000)) + "k
 function renderTreasury(m){
   const F = m.forecast, el = $("mo-tre");
   el.hidden = !F; if (!F) return;
-  const inv = F.invoiced[trePick] || F.invoiced.likely, L = treProject(F, inv), lo = treProject(F, F.invoiced.low), hi = treProject(F, F.invoiced.high), end = L[12];
-  const oneTot = F.oneoffs.reduce((a,o) => a + o.eur, 0), need = t => ((t - F.cashNow + oneTot) / 12 + F.burn.target + (F.bets || 0)) / (1 - F.aside);
+  const mo = (m.months || []).slice(-2), avg = mo.length ? mo.reduce((x,y) => x + y.v, 0) / mo.length : F.invoiced.likely, out = F.burn.target + (F.bets || 0);
+  const nowKeep = Math.max(0, Math.round((avg * (1 - F.aside) - out) / 100) * 100), steps = [0,500,1000,1500].map(x => nowKeep + x), keep = treKeep == null || !steps.includes(treKeep) ? nowKeep : treKeep;
+  const invOf = k => (k + out) / (1 - F.aside), L = treProject(F, invOf(keep)), N = treProject(F, invOf(nowKeep)), T = treProject(F, invOf(steps[3])), today = L[0], end = L[12];
+  const future = F.oneoffs.filter(o => o.m > 0).reduce((x,o) => x + o.eur, 0), need = t => (t - today + future) / 12;
   const rungs = F.rungs || [], nxt = rungs.find(r => r.eur > end) || rungs[rungs.length - 1] || {eur: end * 1.5, t: "Next"};
-  const w = 320, h = 64, mn = Math.min(...lo, ...L), mx = Math.max(...hi, ...L), X = i => i / 12 * w, Y = v => h - 4 - (v - mn) / ((mx - mn) || 1) * (h - 8);
+  const w = 320, h = 64, mn = Math.min(...N, ...L), mx = Math.max(...T, ...L), X = i => i / 12 * w, Y = v => h - 4 - (v - mn) / ((mx - mn) || 1) * (h - 8);
   const d = p => p.map((v,i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
-  const band = d(hi) + lo.slice().reverse().map((v,i) => "L" + X(12 - i).toFixed(1) + " " + Y(v).toFixed(1)).join("") + "Z";
-  const M = "JFMAMJJASOND", S = [["low","Low"],["likely","Likely"],["high","High"],["breakout","Breakout"]].filter(([k]) => F.invoiced[k]);
+  const M = "JFMAMJJASOND";
   let html = '<button class="tre-hd" id="mo-treTap" aria-expanded="' + treOpen + '"><span class="k">💰 The Treasury · 2027</span><span class="op">' + (treOpen ? "Close" : "Open") + ' ›</span></button>' +
-    '<div class="tre-big">' + k1(lo[12]) + ' <i>to</i> ' + k1(hi[12]) + '</div><div class="tre-s">by 31 Dec 2027, after tax, every trip and the Sprite</div>' +
-    '<svg class="tre-line" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><path d="' + band + '" fill="#ffe6a0" fill-opacity=".2"/><path d="' + d(L) + '" fill="none" stroke="#ffd46b" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity=".8" vector-effect="non-scaling-stroke"/></svg>' +
-    '<div class="tre-ps"><span>' + (trePick === "likely" ? "middle of the road" : "at " + e50(inv) + " a month") + ': around ' + k1(end) + '</span><span>no ceiling ↑</span></div>' +
+    '<div class="tre-big">' + k1(today) + ' <i>→</i> ' + k1(end) + '</div><div class="tre-s">today, and about where you land in December 2027 with every trip and the Sprite paid</div>' +
+    '<svg class="tre-line" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><path d="' + d(L) + 'L' + w + ' ' + h + 'L0 ' + h + 'Z" fill="#ffe6a0" fill-opacity=".1"/>' + (keep !== nowKeep ? '<path d="' + d(N) + '" fill="none" stroke="#ffd46b" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>' : "") + '<path d="' + d(L) + '" fill="none" stroke="#ffd46b" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="tre-s" style="margin:12px 0 8px">If I keep this much a month</div><div class="tre-keep">' + steps.map((k,i) => '<button type="button" data-tkeep="' + k + '" class="' + (k === keep ? "on" : "") + '"><b>' + e50(k) + '</b><span>' + (i ? "+" + e50(k - nowKeep) : "now") + '</span></button>').join("") + '</div>' +
     '<div class="tre-qs">' + (F.quarters || []).map(q => '<span>' + esc(q.q) + '<b>' + esc(q.t.split(",")[0].split(" or ")[0]) + '</b></span>').join("") + '</div>';
   if (treOpen){
     html += '<div class="tre-more">' +
-      '<div class="tre-chips">' + S.map(([k,t]) => '<button data-tpick="' + k + '" class="' + (trePick === k ? "on" : "") + '">' + t + ' · ' + e50(F.invoiced[k]) + '</button>').join("") + '</div>' +
-      '<div class="small">Invoiced a month, before tax. ' + Math.round(F.aside * 100) + '% set aside for URSSAF and income tax. Everything else here is after tax.</div>' +
+      '<div class="small">Keeping ' + e50(keep) + ' a month means invoicing about ' + e50(invOf(keep)) + '. That is after ' + Math.round(F.aside * 100) + '% for tax, ' + e50(F.burn.target) + ' to live and ' + e50(F.bets || 0) + ' on your skills. Trips and the watch come to ' + e50(future) + '. Your emergency fund is on top, never counted.</div>' +
       '<div class="lab" style="margin-top:16px"><span>The ladder · no ceiling</span></div>' +
-      rungs.filter((r, i) => end >= r.eur || i <= rungs.indexOf(nxt) + 1).reverse().map(r => '<div class="row"><span class="t">' + e50(r.eur) + ' · ' + esc(r.t) + '<span>' + esc(r.line || "") + '</span></span><span class="small">' + (end >= r.eur ? "✓ on this path" : "needs " + e50(need(r.eur)) + "/mo") + '</span></div>').join("") +
+      rungs.filter((r, i) => end >= r.eur || i <= rungs.indexOf(nxt) + 1).reverse().map(r => '<div class="row"><span class="t">' + e50(r.eur) + ' · ' + esc(r.t) + '<span>' + esc(r.line || "") + '</span></span><span class="small">' + (end >= r.eur ? "✓ on this path" : "keep " + e50(need(r.eur)) + "/mo") + '</span></div>').join("") +
       '<div class="lab" style="margin-top:16px"><span>A trip every quarter</span></div>' +
       (F.quarters || []).map(q => '<div class="row"><span class="t">' + esc(q.q) + ' · ' + esc(q.t) + '<span>' + esc(q.sub || "") + '</span></span><span>~' + e50(q.eur) + '</span></div>').join("") +
       '<div class="lab" style="margin-top:16px"><span>What goes out in 2027</span></div>' +
@@ -734,7 +772,7 @@ function renderTreasury(m){
   }
   el.innerHTML = html;
   $("mo-treTap").onclick = () => { treOpen = !treOpen; renderTreasury(m); };
-  el.querySelectorAll("[data-tpick]").forEach(b => b.onclick = () => { trePick = b.dataset.tpick; renderTreasury(m); });
+  el.querySelectorAll("[data-tkeep]").forEach(b => b.onclick = () => { treKeep = Number(b.dataset.tkeep); renderTreasury(m); });
 }
 let buysOpen = false;
 function renderBuys(m){
@@ -1176,7 +1214,7 @@ function renderFront(){
   const seen = new Set(), lines = all("tonight").flatMap(t => (t.be || []).filter(x => x && x.trim().length > 7).map(x => ({x:x.trim(), d:t.id}))).filter(o => { const k = o.x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   const ln = lines.length ? lines[lineI % lines.length] : null; $("home-line").hidden = !ln; if (ln) $("home-line").innerHTML = esc(ln.x) + '<span class="small">You wrote this on ' + esc(fmt(ln.d)) + '</span>';
   const z = abz(), did = z.done === todayIso();
-  $("home-abz").innerHTML = z.b || z.z ? '<span class="abzz"><i>Z</i><span>' + esc(z.z || "Set where you're going") + '</span></span><span class="abzb' + (did ? " done" : "") + '"><span><small>B · the only thing to do next</small>' + esc(z.b || "Set the next step") + '</span><span class="c" data-bdone="1" role="checkbox" aria-checked="' + did + '" aria-label="Step done">' + (did ? "✓" : "") + '</span></span>' : '<span class="abzz"><i>Z</i><span>Tap to set A, B, Z</span></span>';
+  $("home-abz").innerHTML = z.b || z.z ? '<span class="abzb' + (did ? " done" : "") + '"><span><small>Today\'s one step</small>' + esc(z.b || "Set the next step") + '</span><span class="c" data-bdone="1" role="checkbox" aria-checked="' + did + '" aria-label="Step done">' + (did ? "✓" : "") + '</span></span>' + (z.z ? '<span class="abzz">For: ' + esc(z.z[0].toLowerCase() + z.z.slice(1)) + '</span>' : "") : '<span class="abzz" style="margin:0">Tap to set your one step for today</span>';
   // The three that matter. Claude picks them (admin.top 1..3 with a short why); anything ticked is replaced by the next best. The rest opens under "See more".
   const live = all("admin").filter(s => s.state !== "done" && s.state !== "park" && s.state !== "wait"), L = live.map(s => ({s, r:todoRank(s)})).sort((a,b) => a.r - b.r).map(x => x.s), n = L.length;
   const row = (s, i) => { const d = adminDue(s), k = d ? daysTo(d) : null, when = k == null ? "" : k < -1 ? "since " + fmt(d) : k === -1 ? "since yesterday" : k === 0 ? "today" : k === 1 ? "tomorrow" : k < 7 ? "in " + k + " days" : fmt(d);
@@ -1199,15 +1237,15 @@ document.addEventListener("click", e => {
   if (e.target.closest("#pad-x")){ padClose(); return; }
   if (e.target.closest("#todo-more")){ todoMore = !todoMore; renderFront(); return; }
   if (e.target.closest("#ot-close") || e.target.id === "osheet"){ $("osheet").hidden = true; return; }
-  if (e.target.closest("[data-bdone]")){ const on = abz().done !== todayIso(); update("meta","abz",{done:on ? todayIso() : ""}); xpTick("abz-" + todayIso(), on, {key:"abz", label:"B done · " + String(abz().b || "").slice(0,40), xp:10}, e.target); return; }
-  if (e.target.closest("#home-abz")){ const z = abz(); ["z","a","b"].forEach(x => { $("z-" + x).value = z[x] || ""; }); $("zsheet").hidden = false; return; }
+  if (e.target.closest("[data-bdone]")){ const on = abz().done !== todayIso(); update("meta","abz",{done:on ? todayIso() : ""}); xpTick("abz-" + todayIso(), on, {key:"abz", label:"Today's step · " + String(abz().b || "").slice(0,40), xp:10}, e.target); return; }
+  if (e.target.closest("#home-abz")){ const z = abz(); ["z","b"].forEach(x => { $("z-" + x).value = z[x] || ""; }); $("zsheet").hidden = false; return; }
   if (e.target.closest("#home-breathe2")){ brOpen(); return; }
   if (e.target.closest("#home-offgo")){ renderOfftime(); $("home-otToast").textContent = ""; $("osheet").hidden = false; return; }
   if (e.target.closest("#drop-x")){ dropClear(); return; }
 });
 $("zsheet-close").addEventListener("click", () => { $("zsheet").hidden = true; });
 $("zsheet").addEventListener("click", e => { if (e.target.id === "zsheet") $("zsheet").hidden = true; });
-$("zsheet-save").addEventListener("click", () => { const old = abz(), b = $("z-b").value.trim(); update("meta","abz",{z:$("z-z").value.trim(), a:$("z-a").value.trim(), b, done:b === old.b ? (old.done || "") : "", at:nowIso(), past:b !== old.b && old.b ? [{b:old.b, at:old.at || ""}].concat(old.past || []).slice(0,60) : (old.past || [])}); $("zsheet").hidden = true; });
+$("zsheet-save").addEventListener("click", () => { const old = abz(), b = $("z-b").value.trim(); update("meta","abz",{z:$("z-z").value.trim(), b, done:b === old.b ? (old.done || "") : "", at:nowIso(), past:b !== old.b && old.b ? [{b:old.b, at:old.at || ""}].concat(old.past || []).slice(0,60) : (old.past || [])}); $("zsheet").hidden = true; });
 /* The pad. padS.card = a Think card being answered; otherwise the four kinds. What he typed is kept on this phone until he saves it. */
 let padS = {};
 const padKey = () => "lifeos-draft" + (padS.card ? "-" + padS.card : "");

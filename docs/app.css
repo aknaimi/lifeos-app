@@ -618,9 +618,9 @@ summary.tg>span:first-child{flex:1 1 auto}
 .myline{margin:2px 6px 4px;font-family:var(--serif);font-size:30px;line-height:1.1;text-wrap:balance}
 .myline .small{display:block;font-family:var(--sans);margin-top:6px}
 .abz{display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:16px}
-.abzz{display:flex;gap:10px;align-items:baseline;color:var(--muted);font-size:14px;line-height:1.35}
+.abzz{display:block;color:var(--muted);font-size:13px;line-height:1.35;margin-top:10px}
 .abzz i{font-style:normal;font-family:var(--serif);font-size:22px;color:var(--glow);line-height:1}
-.abzb{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px;align-items:center;margin-top:12px;font-family:var(--serif);font-size:25px;line-height:1.15}
+.abzb{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px;align-items:center;font-family:var(--serif);font-size:25px;line-height:1.15}
 .abzb small{display:block;font:400 12px/1.4 var(--sans);color:var(--muted);margin-bottom:4px}
 .abzb .c{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--glow);display:grid;place-items:center;font:500 18px var(--sans)}
 .abzb.done .c{background:var(--glow);color:var(--on-ink)}
@@ -780,3 +780,17 @@ summary.hrow .rs::after{content:"›";display:inline-block;margin-left:10px;tran
 .roadh{display:flex;align-items:baseline;gap:8px}.roadh b{font:400 32px/1 var(--serif)}.roadh span{color:var(--muted);font-size:14px}.road svg{display:block;width:100%;margin-top:4px}
 .nx{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}.nx b{font-weight:600;display:block}.nx span span{display:block;color:var(--muted);font-size:13px;margin-top:2px}.nx .btn{flex:none}
 .trp h2{font:400 30px/1.1 var(--serif);margin:0 0 14px}.trk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.trk button{min-height:92px;border-radius:18px;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:28px;cursor:pointer}.trk b{display:block;font-size:15px;font-weight:500;margin-top:6px}.trp .link{display:block;margin:6px auto 0;min-height:36px}
+
+/* Gym body map (27 Dec 2026) */
+.bmap{display:block;width:min(300px,84%);margin:6px auto 0;overflow:visible}.bmap .hd,.bmap .mu path{fill:rgba(255,255,255,.085)}
+.bmap .mu.on path{fill:#ff8a5c;fill-opacity:var(--o)}.bmap .mu.now{filter:drop-shadow(0 0 5px rgba(255,138,92,.65))}
+.gh{margin:12px 0 8px}
+.gex{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.gt{min-width:0}.gt b{display:block;font-weight:500}.gt span{font-size:13px;color:var(--muted)}.gt em{font-style:normal;color:var(--glow)}
+.gbars{display:flex;gap:5px;align-items:flex-end;flex:none}.gbars i{width:30px;border-radius:8px;background:#ff8a5c;color:#2a0f04;font:600 13px/1 var(--sans);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;box-sizing:border-box}
+.gsl{margin:16px 0 6px}.gsug{margin-top:10px;flex-wrap:nowrap}.gsug .chip{flex:none}
+.gkg{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center}.gkg button,.greps button{height:52px;border-radius:16px;border:1px solid var(--line);background:none;color:inherit;font:400 24px/1 var(--sans);cursor:pointer}
+.gkg span{font-size:18px;color:var(--muted)}.gkg input{width:96px;text-align:right;border:0;background:none;color:var(--fg);font:400 44px/1 var(--serif);outline:none;-moz-appearance:textfield}
+.greps{display:flex;gap:8px;flex-wrap:wrap}.greps input{width:58px;height:52px;box-sizing:border-box;border-radius:16px;border:0;background:#ff8a5c;color:#2a0f04;text-align:center;font:600 20px/1 var(--sans);-moz-appearance:textfield}.greps button{width:48px}
+.gkg input::-webkit-inner-spin-button,.greps input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tre-keep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tre-keep button{font:inherit;color:inherit;background:rgba(255,255,255,.04);border:1px solid rgba(255,230,160,.18);border-radius:14px;padding:10px 2px;cursor:pointer}.tre-keep b{display:block;font-weight:500;font-size:15px}.tre-keep span{font-size:11.5px;opacity:.65}.tre-keep button.on{background:#fff3c4;color:#2a1f05;border-color:#fff3c4}
