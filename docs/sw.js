@@ -1,5 +1,5 @@
 // Life OS service worker: keeps the app shell on the phone so it opens instantly, even offline (on a flight too).
-const CACHE = "lifeos-v64";
+const CACHE = "lifeos-v65";
 const SHELL = ["./", "index.html", "app.css", "app.js", "config.js", "aurora.jpg", "manifest.webmanifest", "icon-180.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
@@ -19,6 +19,6 @@ self.addEventListener("fetch", e => {
 });
 // The evening nudge: his own line, and a tap opens straight on Tonight.
 self.addEventListener("push", e => { let d = {}; try { d = e.data.json(); } catch(_){}
-  e.waitUntil(self.registration.showNotification(d.title || "Tonight is open", {body:d.body || "One line counts.", icon:"icon-192.png", tag:"tonight"})); });
+  e.waitUntil(self.registration.showNotification(d.title || "Tonight is open", {body:d.body || "", icon:"icon-192.png", tag:"tonight"})); });
 self.addEventListener("notificationclick", e => { e.notification.close();
   e.waitUntil(self.clients.matchAll({type:"window", includeUncontrolled:true}).then(L => { const w = L[0]; if (!w) return self.clients.openWindow(self.registration.scope + "#tonight"); w.postMessage({go:"#tonight"}); return w.focus(); })); });
