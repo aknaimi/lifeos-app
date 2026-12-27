@@ -853,3 +853,6 @@ summary.hrow .rs::after{content:"›";display:inline-block;margin-left:10px;tran
 
 .tnt{align-self:center;min-height:44px;margin-top:6px;border:0;background:none;color:var(--fg);font:400 15px var(--sans);text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(225,255,240,.35);cursor:pointer}.tnt[hidden]{display:none}.tnhero #tn-size{margin:14px 0 0;text-align:center}#tn-size:empty{display:none}#tnf-hint em{font-style:normal;color:var(--glow)}
 .tdz .btn{display:block;margin:18px auto 0}.tdz .small{display:block}#think-kept{white-space:normal}.nsrc{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* Scrapbook: nothing chopped, buttons clear of the tab bar (27 Dec 2026) */
+.book{--bh:clamp(320px,calc(100dvh - 330px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),540px);height:var(--bh)}.leaf .scrap.pic .dimg{max-height:calc(var(--bh) - 176px)}

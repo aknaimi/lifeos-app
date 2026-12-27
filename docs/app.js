@@ -1388,7 +1388,8 @@ function padClose(){ if (rec) rec.stop(); $("drop-t").blur(); $("pad").hidden = 
 $("drop-t").addEventListener("input", () => ls(padKey(), $("drop-t").value));
 function dropClear(){ if (dropUrl) URL.revokeObjectURL(dropUrl); dropBlob = null; dropFt = ""; dropUrl = ""; $("drop-img").value = ""; $("drop-prev").hidden = true; $("drop-prev").innerHTML = ""; }
 function dropShow(){ dropUrl = URL.createObjectURL(dropBlob); $("drop-prev").hidden = false; $("drop-prev").innerHTML = (dropFt === "aud" ? '<audio controls src="' + dropUrl + '"></audio>' : '<img alt="" src="' + dropUrl + '">') + '<button type="button" class="x" id="drop-x" aria-label="Remove">×</button>'; }
-async function shrink(f){ const url = URL.createObjectURL(f); try{ const im = await new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const s = Math.min(1, 1280/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width*s); cv.height = Math.round(im.height*s); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return await new Promise((ok,no) => cv.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", .8)); } finally { URL.revokeObjectURL(url); } }
+// Big enough to print a full page one day (27 Dec 2026).
+async function shrink(f){ const url = URL.createObjectURL(f); try{ const im = await new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const s = Math.min(1, 2400/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width*s); cv.height = Math.round(im.height*s); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return await new Promise((ok,no) => cv.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", .86)); } finally { URL.revokeObjectURL(url); } }
 $("drop-img").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try{ const b = await shrink(f); dropClear(); dropBlob = b; dropFt = "img"; dropShow(); }catch(err){ $("pad-toast").textContent = "Couldn't read that photo."; } });
 $("drop-mic").addEventListener("click", async () => { if (rec){ rec.stop(); return; }
   try{ const st = await navigator.mediaDevices.getUserMedia({audio:true}), parts = []; rec = new MediaRecorder(st); rec.ondataavailable = ev => parts.push(ev.data);
@@ -1416,19 +1417,21 @@ function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).c
 const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
 /* The scrapbook turns like a real one (27 Dec 2026, his ask: "like the video where he turns the pages"). A cover, one month after the other, a free spot for his own photo.
    Shows only what he'd happily talk about: anything marked show:false (money, love, Dad) lives in the cookie jar on Think. */
-let bkI = 0, bkN = 0, bkMonths = [];
+let bkI = 0, bkN = 0, bkMonths = [], bkCap = 4, bkH = 0;
 const bookList = () => scraps().filter(x => x.show !== false), mName = m => MONTHS[Number(m.slice(5)) - 1];
 function bookPages(){ const S = bookList(), out = [{k:"cover"}, {k:"add"}]; bkMonths = [];
   [...new Set(S.map(x => x.date.slice(0,7)))].forEach(m => { bkMonths.push([m, out.length]); let cur = null, w = 9;
-    S.filter(x => x.date.slice(0,7) === m).forEach(x => { const s = x.file ? 2 : 1; if (w + s > 4){ cur = {k:"page", m, L:[], first:!cur}; out.push(cur); w = 0; } cur.L.push(x); w += s; }); });
+    S.filter(x => x.date.slice(0,7) === m).forEach(x => { const s = x.file ? 9 : 1; if (w + s > bkCap){ cur = {k:"page", m, L:[], first:!cur}; out.push(cur); w = 0; } cur.L.push(x); w += s; }); });
   out.push({k:"end"}); return out; }
 const FREE = '<button type="button" class="scrap free" data-bkadd="1"><span class="fr"><i>+</i></span><b>Your photo here</b><p>A place, a person, a good day</p></button>';
 function pageHtml(p, i){ const sc = (x,n) => '<article class="scrap s' + (n % 5) + (x.file ? " pic" : "") + '"><i class="tape"></i>' + fileHtml(x) + '<b>' + esc(x.t) + '</b>' + (x.n ? '<p>' + esc(x.n) + '</p>' : "") + '<small>' + esc(x.dl || fmt(x.date)) + winX(x) + '</small></article>';
   return p.k === "cover" ? '<div class="cv"><i class="cvt"></i><span>Anton</span><b>The good<br>stuff</b><span>swipe to open</span></div>' : p.k === "add" ? '<h2>Stick one in</h2>' + FREE : p.k === "end" ? '<div class="endp"><b>To be continued</b></div>'
     : '<h2>' + (p.first ? mName(p.m) : "") + '</h2><div class="scgrid">' + p.L.map((x,n) => sc(x, n + i)).join("") + '</div>'; }
 let bkSig = "";
-function renderWins(){ const P = bookPages(); bkN = P.length; bkI = Math.min(bkI, bkN - 1); const sig = JSON.stringify(P);
-  if (sig !== bkSig || !$("sc-page").firstChild){ bkSig = sig; $("sc-page").innerHTML = P.map((p,i) => '<section class="leaf ' + p.k + '" style="z-index:' + (bkN - i) + '">' + pageHtml(p,i) + '<i class="shade"></i></section>').join(""); }
+// A photo gets a page to itself, and a page never holds more than fits: if one overflows, every page takes one less.
+function renderWins(){ if (innerHeight !== bkH){ bkH = innerHeight; bkCap = 4; } const P = bookPages(); bkN = P.length; bkI = Math.min(bkI, bkN - 1); const sig = JSON.stringify(P);
+  if (sig !== bkSig || !$("sc-page").firstChild){ bkSig = sig; $("sc-page").innerHTML = P.map((p,i) => '<section class="leaf ' + p.k + '" style="z-index:' + (bkN - i) + '">' + pageHtml(p,i) + '<i class="shade"></i></section>').join("");
+    if (route === "wins" && bkCap > 1 && [...document.querySelectorAll("#sc-page .leaf.page")].some(x => !x.querySelector(".pic") && x.scrollHeight > x.clientHeight + 1)){ bkCap--; return renderWins(); } }
   bkPaint(); }
 function bkPaint(){ const L = document.querySelectorAll("#sc-page .leaf"); L.forEach((x,i) => { x.style.transition = ""; x.style.transform = ""; x.style.setProperty("--sh", 0); x.classList.toggle("turned", i < bkI); x.classList.toggle("far", i > bkI + 1 || i < bkI - 1); x.inert = i !== bkI; });
   const cur = bkMonths.filter(m => m[1] <= bkI).pop(); $("sc-months").innerHTML = bkMonths.map(([m]) => '<button class="chip' + (cur && cur[0] === m ? " on" : "") + '" data-scm="' + m + '">' + mName(m) + '</button>').join("");
