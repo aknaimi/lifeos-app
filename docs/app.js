@@ -503,8 +503,8 @@ function tnGo(i){
   $("tnf-q").textContent = q; t.setAttribute("aria-label", q); t.placeholder = last.length ? last.slice(0, tnSize()).map(x => x.trim()).join("\n") : ph; t.value = tnLines(tnDraft[k]).join("\n"); t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 0; tnHint();
 }
 function tnClose(){ if (tnStep >= 0 && tnTimer) tnSave(); tnStep = -1; $("tnf-t").blur(); $("tnf").hidden = true; document.body.classList.remove("padon"); render(); }
-$("tn-start").addEventListener("click", () => tnGo(0));
-$("tn-tired").addEventListener("click", () => { const on = !tnTired(); ls("lifeos-tired", on ? todayIso() : ""); renderTonight(); if (on) tnGo(0); });
+$("tn-start").addEventListener("click", () => ynFirst(() => tnGo(0)));
+$("tn-tired").addEventListener("click", () => { const on = !tnTired(); ls("lifeos-tired", on ? todayIso() : ""); renderTonight(); if (on) ynFirst(() => tnGo(0)); });
 $("tnf-back").addEventListener("click", () => { tnSave(); if (tnStep <= 0) tnClose(); else tnGo(tnStep - 1); });
 $("tnf-t").addEventListener("input", e => { if (tnStep < 0 || tnStep > 2) return; tnDraft[TNQ[tnStep][0]] = e.target.value.split("\n"); tnHint(); clearTimeout(tnTimer); tnTimer = setTimeout(tnSave, 700); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && tnTimer) tnSave(); });
@@ -1344,7 +1344,7 @@ function renderFront(){
   const ln = lines.length ? lines[lineI % lines.length] : null; $("home-line").hidden = !ln; if (ln) $("home-line").innerHTML = esc(ln.x) + '<span class="small">You wrote this on ' + esc(fmt(ln.d)) + '</span>';
   const z = abz(), did = z.done === todayIso();
   $("home-abz").innerHTML = z.b || z.z ? '<span class="abzb' + (did ? " done" : "") + '"><span><small>Today\'s one step</small>' + esc(z.b || "Set the next step") + '</span><span class="c" data-bdone="1" role="checkbox" aria-checked="' + did + '" aria-label="Step done">' + (did ? "✓" : "") + '</span></span>' + (z.z ? '<span class="abzz">For: ' + esc(z.z[0].toLowerCase() + z.z.slice(1)) + '</span>' : "") : '<span class="abzz" style="margin:0">Tap to set your one step for today</span>';
-  renderHard();
+  renderHard(); renderYn();
   // The three that matter. Claude picks them (admin.top 1..3 with a short why); anything ticked is replaced by the next best. The rest opens under "See more".
   const live = all("admin").filter(s => s.state !== "done" && s.state !== "park" && s.state !== "wait"), L = live.map(s => ({s, r:todoRank(s)})).sort((a,b) => a.r - b.r).map(x => x.s), n = L.length;
   const row = (s, i) => { const d = adminDue(s), k = d ? daysTo(d) : null, when = k == null ? "" : k < -1 ? "since " + fmt(d) : k === -1 ? "since yesterday" : k === 0 ? "today" : k === 1 ? "tomorrow" : k < 7 ? "in " + k + " days" : fmt(d);
@@ -1468,6 +1468,33 @@ document.addEventListener("click", e => { const m = e.target.closest("[data-scm]
   if (x.dataset.scx){ const id = x.dataset.scx, keep = get("scraps", id); del("scraps", id); undo = () => set("scraps", id, keep); }
   else { const old = cjList(), at = old.findIndex(c => c.t === x.dataset.cjx); if (at < 0) return; const c = old[at]; set("meta","cookies",{list:old.filter((_,i) => i !== at)}); undo = () => { const L = cjList().slice(); L.splice(at, 0, c); set("meta","cookies",{list:L}); }; }
   cjOrder = []; cjI = 0; if (inJar) cjRenderAll(); setTimeout(() => { const T = $(inJar ? "cj-toast" : "sc-toast"); if (T) toast(T, "Removed.", () => { undo(); if (inJar) cjRenderAll(); }); }, 80); });
+
+/* ---------- Daily check (1 Jan 2027, his pick): one small sheet, tick what was true, Done ----------
+   meta/yn.items [{id, q, good:"yes"|"no", s: the line shown, am: asked in the morning, note, auto:"move"}] lives in Supabase only, never here.
+   Saved on daily/<date>.yn as the answer to q. An empty tick is a no only once he taps Done; a day without Done stays blank. No points. */
+let ynL = [], ynD = {}, ynDay = "", ynThen = null;
+const ynItems = () => ((get("meta","yn") || {}).items || []).filter(x => x && x.id && x.s).slice(0,5);
+const ynAm = () => { const h = new Date().getHours(); return h >= DAY_START_H && h < 17; };
+const ynAns = () => (get("daily", todayIso()) || {}).yn || {};
+const ynAuto = x => x.auto === "move" && (all("wins").some(w => w.date === todayIso() && SESS.includes(w.key)) || all("sets").some(s => s.date === todayIso() && (s.ex || []).length));
+const ynAsk = am => ynItems().filter(x => !am || x.am), ynDue = am => { const a = ynAns(); return ynAsk(am).filter(x => !a[x.id]); };
+function renderYn(){ const el = $("home-yn"), am = ynAm(), n = ynDue(am).length; el.hidden = !ynAsk(am).length; el.classList.toggle("ok", !n);
+  el.innerHTML = '<span>' + (am ? "This morning" : "Today") + (n ? ' <span>· ' + n + ' to tick</span>' : "") + '</span><em>' + (n ? "›" : "✓") + '</em>'; }
+function ynOpen(am, then){ const due = ynDue(am), a = ynAns(); ynL = due.length ? due : ynAsk(am); ynDay = todayIso(); ynThen = then || null; ynD = {}; ynL.forEach(x => { ynD[x.id] = ynAuto(x) || a[x.id] === x.good; });
+  $("yn-det").innerHTML = '<h2>' + (am ? "This morning" : "Today") + '</h2>' + ynL.map(x => { const sub = ynAuto(x) ? "From your log" : x.note || ""; return '<button type="button" class="ynr" role="checkbox" aria-checked="' + !!ynD[x.id] + '" data-yn="' + esc(x.id) + '"><span>' + esc(x.s) + (sub ? '<small>' + esc(sub) + '</small>' : "") + '</span><i aria-hidden="true">✓</i></button>'; }).join("") + '<button type="button" class="btn solid" id="yn-done">Done</button>' + (then ? '<button type="button" class="ynskip" id="yn-skip">Skip to writing</button>' : "");
+  $("ynsheet").hidden = false; document.body.classList.add("padon"); }
+function ynShut(){ ynL = []; ynThen = null; $("ynsheet").hidden = true; document.body.classList.remove("padon"); }
+// Before Tonight: whatever is still blank today, then straight on. Called from the tap itself so the keyboard opens.
+function ynFirst(go){ if (ynDue(false).length) ynOpen(false, go); else go(); }
+function ynSave(){ const cur = get("daily", ynDay) || {}, yn = Object.assign({}, cur.yn); ynL.forEach(x => { yn[x.id] = ynD[x.id] ? x.good : x.good === "yes" ? "no" : "yes"; }); set("daily", ynDay, Object.assign({date:ynDay}, cur, {yn})); }
+$("home-yn").addEventListener("click", () => ynOpen(ynAm()));
+$("ynsheet").addEventListener("click", e => { const b = e.target.closest("[data-yn]"), then = ynThen;
+  if (b){ const k = b.dataset.yn; ynD[k] = !ynD[k]; b.setAttribute("aria-checked", ynD[k]); return; }
+  if (e.target.id === "yn-done"){ ynSave(); ynShut(); if (then) then(); return; }
+  if (e.target.id === "yn-skip"){ ynShut(); if (then) then(); return; }
+  if (e.target.id === "ynsheet") ynShut(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("ynsheet").hidden) ynShut(); });
+window.addEventListener("hashchange", () => { if (!$("ynsheet").hidden) ynShut(); });
 
 /* ---------- Hard things (1 Jan 2027, his spec) ----------
    One gold card on Home, three at a time. meta/hard holds the week's six (written by Win the week), hard/<id> what he did with each one,
