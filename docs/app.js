@@ -946,13 +946,13 @@ const jarList = () => scraps().filter(x => x.src !== "photos" && !(x.own && x.fi
 function cjShow(){ const L = jarList(); if (!L.length){ $("cj-card").innerHTML = '<b>The jar is empty. Add your first win.</b>'; return; }
   if (cjI >= cjOrder.length){ cjOrder = L.map((_,i) => i).sort(() => Math.random() - .5); cjI = 0; }
   const x = L[cjOrder[cjI++]] || L[0], c = $("cj-card");
-  c.innerHTML = '<span class="cjtag">🍪 ' + esc(CJ_TAG[x.a] || "Win") + " · " + esc(x.dl || fmt(x.date)) + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
+  c.classList.toggle("gold", x.src === "hard"); c.innerHTML = '<span class="cjtag">🍪 ' + esc(x.src === "hard" ? "Hard thing" : CJ_TAG[x.a] || "Win") + " · " + esc(x.dl || fmt(x.date)) + '</span><b>' + esc(x.t) + '</b>' + (x.n ? '<span class="small">' + esc(x.n) + '</span>' : "");
   c.classList.remove("in"); void c.offsetWidth; c.classList.add("in"); }
 function cjBurst(){ const b = $("cj-burst"); b.innerHTML = Array.from({length:9}, (_,i) => '<i style="--dx:' + Math.round((Math.random()-.5)*260) + 'px;--dy:' + Math.round(-90 - Math.random()*170) + 'px;--r:' + Math.round(Math.random()*540) + 'deg;animation-delay:' + (i*40) + 'ms">🍪</i>').join(""); }
 function cjRenderAll(){ const L = jarList();
-  $("cj-list").innerHTML = '<div class="lab"><span>Every win</span></div>' + L.map(x => '<div class="row"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
+  $("cj-list").innerHTML = '<div class="lab"><span>Every win</span></div>' + L.map(x => '<div class="row' + (x.src === "hard" ? " hdrow" : "") + '"><span class="t">' + esc(x.t) + '<span>' + esc(x.dl || fmt(x.date)) + (x.n ? " · " + esc(x.n) : "") + '</span></span>' + winX(x) + '</div>').join("") + '<div class="toast" id="cj-toast" aria-live="polite"></div>' +
     '<form class="g" id="cj-form" autocomplete="off" style="margin-top:12px"><input class="field" id="cj-t" placeholder="A win worth keeping" aria-label="New cookie"><select class="field" id="cj-a" aria-label="Area" style="max-width:110px">' + Object.entries(CJ_TAG).map(([k,v]) => '<option value="' + k + '">' + v + '</option>').join("") + '</select><button class="btn solid" type="submit">Add · +5</button></form>'; }
-$("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
+$("cj-open").addEventListener("click", () => { const ov = $("cjov"); ov.hidden = false; $("hd-stage").hidden = true; $("cj-list").hidden = true; $("cj-stage").hidden = false; ov.classList.remove("open"); $("cj-card").classList.remove("in"); $("cj-card").innerHTML = ""; void ov.offsetWidth; ov.classList.add("open"); cjBurst(); cjOrder = []; cjI = 0; setTimeout(cjShow, 750); track("tap","cookiejar.open"); });
 $("cj-next").addEventListener("click", () => { cjBurst(); cjShow(); });
 $("cj-all").addEventListener("click", () => { cjRenderAll(); $("cj-stage").hidden = true; $("cj-list").hidden = false; });
 $("cj-x").addEventListener("click", () => { $("cjov").hidden = true; });
@@ -1344,6 +1344,7 @@ function renderFront(){
   const ln = lines.length ? lines[lineI % lines.length] : null; $("home-line").hidden = !ln; if (ln) $("home-line").innerHTML = esc(ln.x) + '<span class="small">You wrote this on ' + esc(fmt(ln.d)) + '</span>';
   const z = abz(), did = z.done === todayIso();
   $("home-abz").innerHTML = z.b || z.z ? '<span class="abzb' + (did ? " done" : "") + '"><span><small>Today\'s one step</small>' + esc(z.b || "Set the next step") + '</span><span class="c" data-bdone="1" role="checkbox" aria-checked="' + did + '" aria-label="Step done">' + (did ? "✓" : "") + '</span></span>' + (z.z ? '<span class="abzz">For: ' + esc(z.z[0].toLowerCase() + z.z.slice(1)) + '</span>' : "") : '<span class="abzz" style="margin:0">Tap to set your one step for today</span>';
+  renderHard();
   // The three that matter. Claude picks them (admin.top 1..3 with a short why); anything ticked is replaced by the next best. The rest opens under "See more".
   const live = all("admin").filter(s => s.state !== "done" && s.state !== "park" && s.state !== "wait"), L = live.map(s => ({s, r:todoRank(s)})).sort((a,b) => a.r - b.r).map(x => x.s), n = L.length;
   const row = (s, i) => { const d = adminDue(s), k = d ? daysTo(d) : null, when = k == null ? "" : k < -1 ? "since " + fmt(d) : k === -1 ? "since yesterday" : k === 0 ? "today" : k === 1 ? "tomorrow" : k < 7 ? "in " + k + " days" : fmt(d);
@@ -1419,7 +1420,8 @@ function scraps(){ return all("scraps").map(x => Object.assign({own:true}, x)).c
 const winX = x => '<button class="x" ' + (x.own ? 'data-scx="' + esc(x.id) + '"' : 'data-cjx="' + esc(x.t) + '"') + ' aria-label="Remove ' + esc(x.t) + '">×</button>';
 /* The scrapbook you fly through (27 Dec 2026, his pick of three: "fly is sick!!!"). Newest first, each thing sits deeper in the dark and scrolling moves him towards it.
    Shows only what he'd happily talk about: anything marked show:false (money, love, Dad) lives in the cookie jar on Think. Tap one to add a photo, change the words or remove it. */
-const bookList = () => scraps().filter(x => x.show !== false), mName = m => MONTHS[Number(m.slice(5)) - 1];
+// A hard thing shows here by its vague name only; the line he wrote for a bad day stays in the jar.
+const bookList = () => scraps().filter(x => x.show !== false).map(x => x.src === "hard" ? Object.assign({}, x, {n:""}) : x), mName = m => MONTHS[Number(m.slice(5)) - 1];
 const FGAP = 520, FK = .62, flKey = x => x.own ? x.id : "c:" + x.t, flT = x => x.t === "A good one" || x.t === "Photo" ? "" : x.t;
 let F = [], flSig = "", flNew = "", flOpen = "", flPick = "", flRaf = 0;
 const flPics = {};
@@ -1467,6 +1469,132 @@ document.addEventListener("click", e => { const m = e.target.closest("[data-scm]
   else { const old = cjList(), at = old.findIndex(c => c.t === x.dataset.cjx); if (at < 0) return; const c = old[at]; set("meta","cookies",{list:old.filter((_,i) => i !== at)}); undo = () => { const L = cjList().slice(); L.splice(at, 0, c); set("meta","cookies",{list:L}); }; }
   cjOrder = []; cjI = 0; if (inJar) cjRenderAll(); setTimeout(() => { const T = $(inJar ? "cj-toast" : "sc-toast"); if (T) toast(T, "Removed.", () => { undo(); if (inJar) cjRenderAll(); }); }, 80); });
 
+/* ---------- Hard things (1 Jan 2027, his spec) ----------
+   One gold card on Home, three at a time. meta/hard holds the week's six (written by Win the week), hard/<id> what he did with each one,
+   scraps/hard-<id> the gold cookie. No points, no streaks. The front stays vague; the real words show only after a tap.
+   Size, picked time and a running timer live on this phone (lifeos-hard) until he ticks or bins. */
+const HD_KIND = {read:"Read", think:"One problem", run:"Run", film:"Film", write:"Write"};
+const HD_SH = {read:"M30 22C23 15 13 14 6 17V49C14 46 24 47 30 53C36 47 46 46 54 49V17C47 14 37 15 30 22Z", film:"M20 8H40Q47 8 47 15V25Q47 32 40 32H36V56H24V32H20Q13 32 13 25V15Q13 8 20 8Z", write:"M30 4L43 33Q41 46 35 55H25Q19 46 17 33Z", run:"M7 20Q13 26 20 18L25 13L39 31Q55 34 55 45V52H7Z", think:"M30 8A21 21 0 1 1 29.9 8Z"};
+const HD_DT = {run:'<path d="M7 46H55" stroke="#0005" stroke-width="2"/><path d="M26 24l6-4M30 29l6-4M34 34l6-4" stroke="#fff9" stroke-width="2" stroke-linecap="round"/>', read:'<path d="M30 22V53M12 24q8-1 13 3M12 32q8-1 13 3M48 24q-8-1-13 3M48 32q-8-1-13 3" fill="none" stroke="#0003" stroke-width="1.6"/>', film:'<circle cx="30" cy="20" r="8.5" fill="#10211d"/><circle cx="30" cy="20" r="5" fill="#2f6b5c"/><circle cx="28" cy="18" r="1.8" fill="#fff"/><rect x="27.5" y="40" width="5" height="5" rx="2.5" fill="#7a1f14"/>', write:'<path d="M30 8V31" stroke="#0006" stroke-width="1.6"/><circle cx="30" cy="34" r="3.4" fill="#10211d"/>', think:'<path d="M23.5 24q0-7.5 7-7.5t7 6.5q0 4.5-4 6.5-3.2 1.8-3.2 5.2" fill="none" stroke="#3b2205" stroke-opacity=".7" stroke-width="3.6" stroke-linecap="round"/><circle cx="30.3" cy="41.5" r="2.4" fill="#3b2205" fill-opacity=".7"/>'};
+const hdIcon = (k, i) => { const g = "hdg" + i; k = HD_SH[k] ? k : "think"; return '<svg viewBox="0 0 60 80" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" x2="1" y1="0" y2=".5"><stop offset="0" stop-color="#f0bd4f"/><stop offset=".28" stop-color="#fff6cf"/><stop offset=".55" stop-color="#f0bd4f"/><stop offset=".85" stop-color="#a66a16"/><stop offset="1" stop-color="#ffe39a"/></linearGradient></defs><rect x="26" y="48" width="8" height="17" fill="#a66a16"/><path d="' + HD_SH[k] + '" fill="url(#' + g + ')" stroke="#fff6cf" stroke-width=".8"/>' + HD_DT[k] + '<path d="M20 60h20l3 5H17z" fill="url(#' + g + ')"/><rect x="14" y="64" width="32" height="13" rx="2" fill="#0b1d19" stroke="#2f5b4e"/><rect x="21" y="68" width="18" height="5" rx="1" fill="#f0bd4f"/></svg>'; };
+let hdL = Object.assign({order:[], on:{}}, ls("lifeos-hard") || {}), hdAt = 0, hdMode = "", hdBinned = "", hdSig = "", hdBusy = false, hdOpen = "", hdRunId = "", hdCur = "", hdT = [], hdTick = 0, hdAC = null, hdRaf = 0;
+const hdStill = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+const hdItems = () => ((get("meta","hard") || {}).items || []).filter(x => x && x.id);
+const hdSave = () => ls("lifeos-hard", hdL);
+function hdPut(id, patch){ const keep = new Set(hdItems().map(x => x.id)); Object.keys(hdL.on).forEach(k => { if (!keep.has(k)) delete hdL.on[k]; }); hdL.on[id] = Object.assign({}, hdL.on[id], patch); hdSave(); }
+// The first three with no hard doc yet. A new one takes the empty place, so the other two never jump.
+function hdNow(){ const L = hdItems(), ids = L.filter(x => !get("hard", x.id)).slice(0,3).map(x => x.id), o = [0,1,2].map(i => ids.includes(hdL.order[i]) ? hdL.order[i] : null), rest = ids.filter(x => !o.includes(x));
+  const out = o.map(x => x || rest.shift()).filter(Boolean); if (out.join() !== hdL.order.join()){ hdL.order = out; hdSave(); } return out.map(id => hdView(L.find(x => x.id === id))); }
+function hdView(it){ const on = hdL.on[it.id] || {}, sm = it.small || [], size = Math.min(on.size || 0, sm.length), s = size ? sm[size-1] : it;
+  return {id:it.id, kind:it.kind, area:it.area || "", done:it.done || "", front:s.front || it.front, t:s.t || it.t, mins:Number(s.mins) || Number(it.mins) || 60, size, more:size < sm.length, slots:it.slots || [], slot:on.slot || null, start:on.start || ""}; }
+const hdFind = id => { const it = hdItems().find(x => x.id === id); return it ? hdView(it) : null; };
+const hdWeek = () => all("hard").filter(x => x.state === "done" && x.date >= mondayIso()).length;
+const hdDur = m => ({45:"45 minutes", 60:"1 hour", 90:"90 minutes", 120:"2 hours", 135:"2¼ hours", 180:"3 hours"}[m] || (m < 60 ? m + " minutes" : Math.floor(m/60) + " h" + (m % 60 ? " " + m % 60 : "")));
+const hdLeft = v => new Date(v.start).getTime() + v.mins*60000 - Date.now();
+const hdWhen = s => { const d = new Date(s.start), n = Math.round((new Date(localIso(d) + "T12:00") - new Date(localIso(new Date()) + "T12:00"))/864e5); return (n === 0 ? "Today" : d.toLocaleDateString("en-GB", {weekday:"short"}) + (n > 6 ? " " + d.getDate() : "")) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+function hdSlots(v){ const taken = hdL.order.filter(x => x !== v.id).map(x => ((hdL.on[x] || {}).slot || {}).start); return v.slots.filter(s => s && new Date(s.start) > new Date() && !taken.includes(s.start) && (!s.end || new Date(s.end) - new Date(s.start) >= v.mins*60000)).slice(0,3); }
+// His calendar gets the vague name only: other people can see that calendar.
+const hdCal = (v, s) => { const f = d => d.toISOString().replace(/[-:]|\.\d{3}/g, ""), a = new Date(s.start); return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(v.front) + "&dates=" + f(a) + "/" + f(new Date(a.getTime() + v.mins*60000)); };
+const hdChips = v => hdSlots(v).map(s => '<a role="button" href="' + esc(hdCal(v, s)) + '" target="_blank" rel="noopener" data-hdslot="' + esc(s.start) + '" data-hdid="' + esc(v.id) + '" aria-pressed="' + (!!v.slot && v.slot.start === s.start) + '">' + esc(hdWhen(s)) + '</a>').join("");
+function hdFoot(L){ const v = L[hdAt];
+  if (hdMode === "why") return '<div class="hdwhy"><span>Why?</span><button type="button" data-hdwhy="vague">Vague</button><button type="button" data-hdwhy="too big">Too big</button><button type="button" data-hdwhy="not me">Not me</button></div>';
+  if (!v) return "";
+  const ch = hdChips(v); if (hdMode === "when" && ch) return '<div class="hdwhy hdtimes">' + ch + '</div>';
+  return '<div class="hdft"><button type="button" data-hdbin="1">Bin it</button><span class="hddots" aria-hidden="true">' + L.map((_,i) => '<i class="' + (i === hdAt ? "on" : "") + '"></i>').join("") + '</span>' + (ch || v.slot ? '<button type="button" data-hdtime="1">' + (v.slot ? "✓ " + esc(hdWhen(v.slot)) : "Pick a time") + '</button>' : "<span></span>") + '</div>'; }
+function renderHard(){ const el = $("home-hard"), L = hdNow(); hdAt = Math.max(0, Math.min(hdAt, L.length - 1)); const wk = hdWeek(), run = L.find(v => v.start);
+  clearInterval(hdTick); if (run) hdTick = setInterval(() => { if (route === "home" && !document.hidden) renderHard(); }, 20000);
+  const small = v => v.start ? (hdLeft(v) > 0 ? "Baking · " + Math.ceil(hdLeft(v)/60000) + " min left" : "Time’s up. Did you do it?") : wk ? wk + " done this week. Again?" : "Hard thing";
+  const html = (L.length ? '<div class="hdsl" id="hd-sl" tabindex="0" aria-label="Hard things, swipe sideways">' + L.map((v,i) => '<div class="hdit" data-hdi="' + esc(v.id) + '"><button type="button" class="hdface" data-hdopen="' + esc(v.id) + '">' + hdIcon(v.kind, i) + '<span><small>' + small(v) + '</small><b>' + esc(v.front) + '</b></span></button><button type="button" class="hdtick" data-hddone="' + esc(v.id) + '" aria-label="Mark done: ' + esc(v.front) + '">✓</button></div>').join("") + '</div>' :
+    '<div class="hdit hdout"><div class="hdface"><span class="jarart">' + JAR + '</span><span><small>' + (wk ? wk + " done this week" : "Hard things") + '</small><b>New ones on Sunday</b></span></div></div>') + '<div id="hd-foot">' + hdFoot(L) + '</div>';
+  if (html === hdSig && el.firstChild) return; hdSig = html; el.innerHTML = html;
+  const sl = $("hd-sl"); if (!sl) return; sl.scrollLeft = hdAt*sl.clientWidth;
+  sl.addEventListener("scroll", () => { const i = Math.max(0, Math.min(L.length - 1, Math.round(sl.scrollLeft/(sl.clientWidth || 1)))); if (i === hdAt) return; hdAt = i; hdMode = ""; $("hd-foot").innerHTML = hdFoot(L); hdSig = ""; }, {passive:true});
+  sl.addEventListener("keydown", e => { const k = {ArrowRight:1, ArrowLeft:-1}[e.key]; if (k && e.target === sl){ e.preventDefault(); sl.scrollTo({left:(hdAt + k)*sl.clientWidth, behavior:hdStill() ? "auto" : "smooth"}); } }); }
+function hdDetail(id){ const v = hdFind(id); if (!v) return hdShut(); hdOpen = id; const ch = hdChips(v);
+  $("hd-det").innerHTML = '<div class="lab"><span>' + esc(HD_KIND[v.kind] || "Hard thing") + ' · ' + hdDur(v.mins) + '</span><span>' + esc(v.area) + '</span></div><h2>' + esc(v.t) + '</h2>' + (v.done ? '<p><b>Done when:</b> ' + esc(v.done) + '</p>' : "") + (ch ? '<div class="hdsls" role="group" aria-label="Put it in your calendar">' + ch + '</div>' : "") + '<p class="hdnet" id="hd-net" aria-live="polite"></p>' +
+    '<button type="button" class="btn hdgo" data-hdstart="' + esc(id) + '">' + (v.start ? "Back to the timer" : "Start now") + '</button><div class="hdtwo"><button type="button" data-hdclose="1">Close</button>' + (v.more && !v.start ? '<button type="button" data-hdsmall="' + esc(id) + '">Make it smaller</button>' : "") + '</div>';
+  $("hdsheet").hidden = false; document.body.classList.add("padon"); }
+function hdShut(){ hdOpen = ""; $("hdsheet").hidden = true; if ($("hdrun").hidden) document.body.classList.remove("padon"); }
+/* Sound, only ever after a tap. */
+function hdWake(){ try{ hdAC = hdAC || new (window.AudioContext || window.webkitAudioContext)(); hdAC.resume(); }catch(e){} }
+function hdTone(f, t, d, v, type){ if (!hdAC) return; const o = hdAC.createOscillator(), g = hdAC.createGain(), n = hdAC.currentTime + t; o.type = type || "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .015); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g).connect(hdAC.destination); o.start(n); o.stop(n + d); }
+/* Drawing: the cookie, and a jar that fills. */
+const hdRnd = n => { const x = Math.sin(n*127.1 + 3.7)*43758.5453; return x - Math.floor(x); }, hdMix = (a, b, p) => "rgb(" + a.map((v,i) => Math.round(v + (b[i] - v)*p)) + ")";
+function hdFit(c, h){ const w = c.clientWidth || 340, d = Math.min(2, devicePixelRatio || 1); c.width = w*d; c.height = h*d; c.style.height = h + "px"; const x = c.getContext("2d"); x.setTransform(d,0,0,d,0,0); return [x, w]; }
+function hdCookie(x, r, bake, gold, s){ x.save(); x.beginPath(); for (let i = 0; i <= 60; i++){ const a = i/60*6.2832, q = r*(1 + Math.sin(a*5 + s)*.014 + Math.sin(a*9 + s*2)*.011); x.lineTo(Math.cos(a)*q, Math.sin(a)*q); } x.closePath();
+  const g = x.createRadialGradient(-r*.35, -r*.4, r*.1, 0, 0, r); if (gold){ g.addColorStop(0, hdMix([246,232,200],[255,236,170],bake)); g.addColorStop(.6, hdMix([238,220,184],[240,184,78],bake)); g.addColorStop(1, hdMix([214,194,156],[176,106,28],bake)); } else { g.addColorStop(0, "#dba868"); g.addColorStop(1, "#a56a34"); }
+  x.fillStyle = g; x.fill(); if (gold && bake > .98){ x.lineWidth = r*.07; x.strokeStyle = "#fff0b8"; x.stroke(); } x.clip();
+  const n = gold ? 8 : 5; for (let i = 0; i < n; i++){ if (gold && bake < i/n*.7) continue; const a = i*2.4 + s, q = r*Math.sqrt((i + .5)/n)*.82, cx = Math.cos(a)*q, cy = Math.sin(a)*q, cr = r*(.11 + hdRnd(s + i*3)*.05); x.fillStyle = "#54290f"; x.beginPath(); x.arc(cx,cy,cr,0,7); x.fill(); x.fillStyle = "rgba(255,220,170,.4)"; x.beginPath(); x.arc(cx - cr*.3, cy - cr*.35, cr*.3, 0, 7); x.fill(); } x.restore(); }
+function hdJar(c, H, sizes, plain){ const [x, W] = hdFit(c, H), cx = W/2, L = cx - 112, R = cx + 112, T = 66, B = H - 12, balls = [], k0 = Math.min(1, Math.sqrt(22/Math.max(1, sizes.length))), rad = z => [20,17,14][Math.min(2, z || 0)]*k0, still = hdStill();
+  const put = (r, gold, s) => { const b = {x:cx + (hdRnd(s) - .5)*120, y:B - 20 - balls.length*7, r, gold, s, a:hdRnd(s)*6}; b.px = b.x; b.py = b.y; balls.push(b); return b; };
+  for (let i = 0; i < plain; i++) put(11, false, i + 1); sizes.slice(0,-1).forEach((z,i) => put(rad(z), true, i + 50));
+  const step = () => { for (const b of balls){ const vx = (b.x - b.px)*.985, vy = (b.y - b.py)*.985; b.px = b.x; b.py = b.y; b.x += vx; b.y += vy + .42; b.a += vx/b.r; }
+    for (let k = 0; k < 7; k++) for (let i = 0; i < balls.length; i++){ const a = balls[i]; for (let j = i + 1; j < balls.length; j++){ const b = balls[j], dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r, q = dx*dx + dy*dy; if (q < m*m && q > 0){ const d = Math.sqrt(q), o = (m - d)/d*.5, w = b.r/m*2; a.x -= dx*o*w; a.y -= dy*o*w; b.x += dx*o*(2-w); b.y += dy*o*(2-w); } }
+      if (a.y > T - 10){ const cr = 30, inx = a.y > B - cr ? Math.max(0, cr - Math.sqrt(Math.max(0, cr*cr - (a.y - B + cr)**2))) : 0; a.x = Math.max(L + a.r + inx*.6, Math.min(R - a.r - inx*.6, a.x)); } if (a.y > B - a.r){ a.y = B - a.r; a.px += (a.x - a.px)*.3; } } };
+  for (let i = 0; i < 400; i++) step(); balls.forEach(b => { b.px = b.x; b.py = b.y; });
+  let lid = 0, want = 0, crumbs = [], n = 0, fresh = null; const rr = (X,Y,w,h,r) => { x.beginPath(); x.roundRect ? x.roundRect(X,Y,w,h,r) : x.rect(X,Y,w,h); };
+  const draw = () => { x.clearRect(0,0,W,H); const gl = x.createRadialGradient(cx,200,20,cx,200,190); gl.addColorStop(0, "rgba(240,170,80," + (.2 + Math.min(.35, sizes.length*.02)) + ")"); gl.addColorStop(1, "rgba(240,170,80,0)"); x.fillStyle = gl; x.fillRect(0,0,W,H);
+    rr(L-6,T-4,236,B-T+10,40); x.fillStyle = "rgba(24,14,8,.55)"; x.fill();
+    for (const b of balls){ x.save(); x.translate(b.x,b.y); if (b === fresh){ x.shadowColor = "#ffd980"; x.shadowBlur = 26; } x.rotate(b.a); hdCookie(x,b.r,1,b.gold,b.s); x.restore(); }
+    rr(L-6,T-4,236,B-T+10,40); x.fillStyle = "rgba(225,255,240,.05)"; x.fill(); x.lineWidth = 3; x.strokeStyle = "rgba(235,255,246,.6)"; x.stroke(); x.lineCap = "round"; x.lineWidth = 7; x.strokeStyle = "rgba(255,255,255,.3)"; x.beginPath(); x.moveTo(L+9,T+42); x.lineTo(L+9,B-74); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(L+9,B-58); x.lineTo(L+9,B-46); x.stroke();
+    rr(L+14,T-18,196,16,6); x.fillStyle = "rgba(225,255,240,.2)"; x.fill(); x.save(); x.translate(cx + lid*205, T-30); x.rotate(lid*.1); rr(-108,-16,216,28,9); const lg = x.createLinearGradient(0,-16,0,12); lg.addColorStop(0,"#e3ab6a"); lg.addColorStop(1,"#a8682f"); x.fillStyle = lg; x.fill(); rr(-22,-30,44,16,8); x.fillStyle = "#e8b678"; x.fill(); x.restore();
+    for (const p of crumbs){ x.globalAlpha = Math.max(0,p.l); x.fillStyle = p.c; x.beginPath(); x.arc(p.x,p.y,p.r,0,7); x.fill(); } x.globalAlpha = 1; };
+  const loop = () => { if (!c.isConnected){ hdRaf = 0; return; } step(); lid += (want - lid)*.16; crumbs = crumbs.filter(p => (p.x += p.vx, p.y += p.vy, p.vy += .25, (p.l -= .016) > 0)); draw(); hdRaf = n-- > 0 ? requestAnimationFrame(loop) : 0; }, go = k => { n = k; if (!hdRaf) hdRaf = requestAnimationFrame(loop); };
+  const z = sizes[sizes.length-1], sd = sizes.length + 49; draw();
+  if (still){ put(rad(z), true, sd); for (let k = 0; k < 200; k++) step(); draw(); }
+  else { want = 1; go(420); hdT.push(setTimeout(() => { fresh = put(rad(z), true, sd); fresh.x = fresh.px = cx - 20; fresh.y = -26; fresh.py = -34; }, 380), setTimeout(() => { for (let k = 0; k < 46; k++) crumbs.push({x:cx-20, y:T+30, vx:(Math.random()-.5)*9, vy:-Math.random()*8, r:1.5 + Math.random()*3, l:1, c:k % 3 ? "#f3c667" : "#fff3c4"}); balls.forEach(b => { if (b !== fresh) b.py = b.y + Math.random()*7; }); }, 700), setTimeout(() => { want = 0; }, 1500)); }
+  c.addEventListener("click", () => { if (still) return; hdWake(); hdTone(160,0,.12,.12); balls.forEach(b => { b.px = b.x + (Math.random()-.5)*9; b.py = b.y + Math.random()*13; }); go(260); }); }
+function hdConfetti(root){ const c = document.createElement("canvas"); c.className = "hdconf"; root.append(c); const W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext("2d"), C = ["#ffe795","#f6bd49","#6dffb0","#fff","#ff7d5c","#7fd8ff"], A = [];
+  const burst = (X,Y,n,dir) => { for (let i = 0; i < n; i++){ const a = -1.57 + dir + (Math.random()-.5)*1.1, v = 9 + Math.random()*15; A.push({x:X, y:Y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, w:5 + Math.random()*7, h:8 + Math.random()*9, r:Math.random()*6, s:(Math.random()-.5)*.35, c:C[i%6]}); } };
+  burst(0,H*.8,80,.45); burst(W,H*.8,80,-.45); hdT.push(setTimeout(() => burst(W/2,H*.35,90,0), 700)); const t0 = performance.now();
+  const f = t => { x.clearRect(0,0,W,H); for (const p of A){ p.vx *= .975; p.vy = p.vy*.975 + .27; p.x += p.vx; p.y += p.vy; p.r += p.s; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.scale(1,Math.cos(p.r*2.3)); x.fillStyle = p.c; x.fillRect(-p.w/2,-p.h/2,p.w,p.h); x.restore(); } if (t - t0 < 4600 && c.isConnected) requestAnimationFrame(f); else c.remove(); }; requestAnimationFrame(f); }
+/* Tick: both docs are saved before anything moves, so closing the app mid-party loses nothing. */
+function hdWin(id){ const v = hdFind(id); if (!v || get("hard", id)) return; hdRunShut(); hdShut(); const date = todayIso(), at = nowIso(); hdCur = id; hdMode = ""; hdPut(id, {start:""});
+  set("hard", id, {state:"done", date, at, kind:v.kind, front:v.front, t:v.t, mins:v.mins, size:v.size, slot:v.slot, why:""}); set("scraps", "hard-" + id, {t:v.front, n:"", a:v.area, date, at, src:"hard"});
+  const wk = hdWeek(), J = jarList(), gold = J.filter(x => x.src === "hard" && x.id !== "hard-" + id).reverse().map(x => (get("hard", String(x.id).slice(5)) || {}).size || 0), still = hdStill(), S = $("hd-stage"), ov = $("cjov");
+  hdT.forEach(clearTimeout); hdT = []; cancelAnimationFrame(hdRaf); hdRaf = 0; ov.hidden = false; ov.classList.remove("open"); ov.scrollTop = 0; $("cj-stage").hidden = $("cj-list").hidden = true; S.hidden = false; document.body.classList.add("padon");
+  S.innerHTML = '<canvas class="hdjar" role="img" aria-label="A gold cookie in your jar"></canvas><div class="hdspot" id="hd-spot"></div>'; hdJar(S.firstChild, innerHeight < 700 ? 270 : 322, gold.concat(v.size), Math.min(24, J.filter(x => x.src !== "hard").length));
+  const card = () => { $("hd-spot").innerHTML = '<div class="hdck"><small><span>🍪 Hard thing · ' + esc(fmt(date)) + '</span><span>' + (wk > 1 ? wk + " this week · " : "") + hdDur(v.mins) + '</span></small><b>' + esc(v.front) + '</b><p>That’s in the jar for good.</p><form id="hd-form" autocomplete="off"><input id="hd-line" maxlength="200" aria-label="One line for a bad day" placeholder="One line for a bad day" autocapitalize="sentences"><button type="submit" class="btn">Keep it</button></form><button type="button" class="hdun" data-hdundo="1">Undo, not done yet</button></div>'; ov.scrollTo({top:ov.scrollHeight, behavior:still ? "auto" : "smooth"}); };
+  if (still) return card();
+  [262,392,523,659,784,1047].forEach((f,i) => hdTone(f, .7 + i*.085, 1.7, .1, i % 2 ? "sine" : "triangle")); hdTone(70,.7,.5,.4); try{ navigator.vibrate && navigator.vibrate([20,60,40]); }catch(e){}
+  hdConfetti(S); $("hd-spot").innerHTML = '<div class="hdbang" role="status">' + (["You took<br>the swing","Doubled<br>up","That’s<br>three"][wk-1] || "Unreal") + '</div>'; hdT.push(setTimeout(card, 3000)); }
+function hdJarShut(){ if (!hdCur) return; const i = $("hd-line"), n = i ? i.value.trim() : "", id = "hard-" + hdCur; hdCur = ""; if (n && get("scraps", id)) update("scraps", id, {n}); hdT.forEach(clearTimeout); hdT = []; cancelAnimationFrame(hdRaf); hdRaf = 0; $("hd-stage").hidden = true; $("hd-stage").innerHTML = ""; $("cjov").hidden = true; document.body.classList.remove("padon"); render(); }
+/* Timer: only the start time is kept, so a locked phone or a reload changes nothing. */
+function hdRunShow(id){ const v = hdFind(id); if (!v) return; if (!v.start){ Object.keys(hdL.on).forEach(k => { hdL.on[k].start = ""; }); hdPut(id, {start:nowIso()}); } hdShut(); hdRunId = id; hdMode = ""; render();
+  $("hdrun").innerHTML = '<button type="button" class="hdback" data-hdrx="1">‹ Home</button><h2>' + esc(v.t) + '</h2><div class="hdbake"><canvas></canvas></div><div class="hdclock" id="hd-clock" role="timer"></div><p id="hd-say"></p><div class="hdrb"><button type="button" class="btn hdgo" data-hddone="' + esc(id) + '">I did it</button><button type="button" class="btn" data-hdstop="1">Stop here</button></div>';
+  $("hdrun").hidden = false; document.body.classList.add("padon"); const c = $("hdrun").querySelector("canvas"), x = hdFit(c, 260)[0]; let rang = hdLeft(hdFind(id)) <= 0;
+  const draw = () => { const w = hdFind(id); if (!w || !w.start || hdRunId !== id) return hdRunShut(); const left = Math.max(0, hdLeft(w)), p = Math.max(0, Math.min(1, 1 - left/(w.mins*60000))), s = Math.ceil(left/1000);
+    $("hd-clock").textContent = Math.floor(s/3600) + ":" + pad(Math.floor(s/60) % 60) + ":" + pad(s % 60); $("hd-say").textContent = left ? "Baking. You can lock your phone." : w.done ? "Time’s up. Done when: " + w.done : "Time’s up.";
+    x.clearRect(0,0,260,260); x.save(); x.translate(130,130); const g = x.createRadialGradient(0,0,40,0,0,130); g.addColorStop(0, "rgba(255,170,70," + (.15 + p*.55) + ")"); g.addColorStop(1, "rgba(255,170,70,0)"); x.fillStyle = g; x.fillRect(-130,-130,260,260); x.rotate(p*.5); hdCookie(x, 58 + p*36, p, true, 60); x.restore();
+    if (!left && !rang){ rang = true; hdTone(523,0,1.2,.09); hdTone(784,.2,1.4,.09); } };
+  clearInterval(hdRunShow.t); draw(); hdRunShow.t = setInterval(draw, 1000); }
+function hdRunShut(){ clearInterval(hdRunShow.t); hdRunId = ""; $("hdrun").hidden = true; $("hdrun").innerHTML = ""; if (!hdCur) document.body.classList.remove("padon"); }
+// The drawn jars turn gold one cookie at a time.
+function jarGold(){ const n = all("scraps").filter(x => x.src === "hard").length; document.querySelectorAll(".jck").forEach(g => [...g.children].filter(x => x.tagName === "circle").forEach((c,i) => c.classList.toggle("gold", i < n))); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-hdopen],[data-hddone],[data-hdbin],[data-hdtime],[data-hdwhy],[data-hdslot],[data-hdstart],[data-hdsmall],[data-hdclose],[data-hdrx],[data-hdstop],[data-hdundo]"); if (!b){ if (e.target.id === "hdsheet") hdShut(); return; }
+  const d = b.dataset; hdWake(); if (hdBusy) return e.preventDefault();
+  if (d.hdopen){ const v = hdFind(d.hdopen); if (v && v.start) hdRunShow(v.id); else hdDetail(d.hdopen); }
+  else if (d.hddone) hdWin(d.hddone);
+  else if (d.hdtime){ hdMode = "when"; renderHard(); if (!document.querySelector("#hd-foot .hdtimes")) { const v = hdNow()[hdAt]; hdMode = ""; if (v) hdDetail(v.id); } }
+  else if (d.hdwhy){ if (hdBinned && get("hard", hdBinned)) update("hard", hdBinned, {why:d.hdwhy}); hdMode = hdBinned = ""; renderHard(); }
+  else if (d.hdbin){ const v = hdNow()[hdAt], el = v && [...document.querySelectorAll("#home-hard .hdit")][hdAt]; if (!v) return; hdBusy = true; hdTone(150,0,.18,.12); el.classList.add("bye");
+    setTimeout(() => { hdBusy = false; hdMode = "why"; hdBinned = v.id; set("hard", v.id, {state:"binned", date:todayIso(), at:nowIso(), kind:v.kind, front:v.front, t:v.t, mins:v.mins, size:v.size, slot:v.slot, why:""}); hdPut(v.id, {start:""}); hdSig = ""; renderHard(); }, hdStill() ? 0 : 330); }
+  else if (d.hdslot){ const v = hdFind(d.hdid); if (!v) return; const same = v.slot && v.slot.start === d.hdslot;
+    if (same){ e.preventDefault(); hdPut(v.id, {slot:null}); }
+    else if (!navigator.onLine){ e.preventDefault(); if (hdOpen) $("hd-net").textContent = "No signal. Your calendar needs one."; else b.textContent = "No signal"; return; }
+    else { hdPut(v.id, {slot:v.slots.find(s => s.start === d.hdslot)}); hdTone(523,0,.25,.09); hdTone(784,.09,.4,.09); }
+    hdMode = ""; setTimeout(() => { renderHard(); if (hdOpen) hdDetail(v.id); }, 0); }
+  else if (d.hdstart) hdRunShow(d.hdstart);
+  else if (d.hdsmall){ const v = hdFind(d.hdsmall); if (v){ hdPut(v.id, {size:v.size + 1}); renderHard(); hdDetail(v.id); } }
+  else if (d.hdclose) hdShut();
+  else if (d.hdrx){ hdRunShut(); render(); }
+  else if (d.hdstop){ hdPut(hdRunId, {start:""}); hdRunShut(); render(); }
+  else if (d.hdundo){ const id = hdCur; del("scraps", "hard-" + id); del("hard", id); if ($("hd-line")) $("hd-line").value = ""; hdJarShut(); } });
+document.addEventListener("submit", e => { if (e.target.id === "hd-form"){ e.preventDefault(); hdJarShut(); } });
+$("cj-x").addEventListener("click", hdJarShut);
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (hdCur) hdJarShut(); else if (hdOpen) hdShut(); else if (hdRunId){ hdRunShut(); render(); } });
+window.addEventListener("hashchange", () => { if (hdCur) hdJarShut(); if (hdOpen) hdShut(); if (hdRunId) hdRunShut(); });
+
 /* ---------- Pie of life ---------- */
 const PIE = [["family","Family"],["love","Love"],["friends","Friends"],["body","Body"],["mind","Mind"],["work","Work"],["money","Money"],["fun","Fun"]], PIEC = ["#ff9f7a","#ff7d9c","#ffc76b","#6dffb0","#8fb8ff","#c7a4ff","#7fe3e0","#f3ef8b"];
 const pies = () => all("pie").sort((a,b) => b.id.localeCompare(a.id));
@@ -1485,7 +1613,7 @@ let raf = 0;
 const R = {home:renderHome, gravity:renderGravity, tonight:renderTonight, body:renderBody, money:renderMoney, think:renderThink, people:renderPeople, wish:renderWish, admin:renderAdmin, wins:renderWins, pie:renderPie};
 /* Every fold says what it does (30 Nov 2026, his note: "easier to toggle and KNOW what im toggling, the text on those are always small"). Strips the old ▾ and adds a Show/Hide pill via CSS. */
 function tidyToggles(){ document.querySelectorAll("details > summary:not(.tg):not(.hrow)").forEach(sm => { sm.classList.add("tg"); sm.querySelectorAll("span").forEach(sp => { if (/^\s*[▾▴]\s*$/.test(sp.textContent)) sp.remove(); }); sm.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[▾▴]\s*$/, ""); }); }); }
-function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (route === "money" && !moneyOpen){ $("v-money").hidden = true; return; } (R[route] || renderHome)(); tidyToggles(); hydrateFiles(); growAll(); }); }
+function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (route === "money" && !moneyOpen){ $("v-money").hidden = true; return; } (R[route] || renderHome)(); tidyToggles(); hydrateFiles(); growAll(); jarGold(); }); }
 /* Writing feels like Notes: every box grows with the words, nothing scrolls inside a small window. */
 function grow(t){ if (t.dataset.wr || t.classList.contains("padt") || !t.offsetParent) return; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
 function growAll(){ document.querySelectorAll("textarea").forEach(grow); }
