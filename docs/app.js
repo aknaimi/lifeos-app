@@ -1477,7 +1477,7 @@ const HD_KIND = {read:"Read", think:"One problem", run:"Run", film:"Film", write
 const HD_SH = {read:"M30 22C23 15 13 14 6 17V49C14 46 24 47 30 53C36 47 46 46 54 49V17C47 14 37 15 30 22Z", film:"M20 8H40Q47 8 47 15V25Q47 32 40 32H36V56H24V32H20Q13 32 13 25V15Q13 8 20 8Z", write:"M30 4L43 33Q41 46 35 55H25Q19 46 17 33Z", run:"M7 20Q13 26 20 18L25 13L39 31Q55 34 55 45V52H7Z", think:"M30 8A21 21 0 1 1 29.9 8Z"};
 const HD_DT = {run:'<path d="M7 46H55" stroke="#0005" stroke-width="2"/><path d="M26 24l6-4M30 29l6-4M34 34l6-4" stroke="#fff9" stroke-width="2" stroke-linecap="round"/>', read:'<path d="M30 22V53M12 24q8-1 13 3M12 32q8-1 13 3M48 24q-8-1-13 3M48 32q-8-1-13 3" fill="none" stroke="#0003" stroke-width="1.6"/>', film:'<circle cx="30" cy="20" r="8.5" fill="#10211d"/><circle cx="30" cy="20" r="5" fill="#2f6b5c"/><circle cx="28" cy="18" r="1.8" fill="#fff"/><rect x="27.5" y="40" width="5" height="5" rx="2.5" fill="#7a1f14"/>', write:'<path d="M30 8V31" stroke="#0006" stroke-width="1.6"/><circle cx="30" cy="34" r="3.4" fill="#10211d"/>', think:'<path d="M23.5 24q0-7.5 7-7.5t7 6.5q0 4.5-4 6.5-3.2 1.8-3.2 5.2" fill="none" stroke="#3b2205" stroke-opacity=".7" stroke-width="3.6" stroke-linecap="round"/><circle cx="30.3" cy="41.5" r="2.4" fill="#3b2205" fill-opacity=".7"/>'};
 const hdIcon = (k, i) => { const g = "hdg" + i; k = HD_SH[k] ? k : "think"; return '<svg viewBox="0 0 60 80" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" x2="1" y1="0" y2=".5"><stop offset="0" stop-color="#f0bd4f"/><stop offset=".28" stop-color="#fff6cf"/><stop offset=".55" stop-color="#f0bd4f"/><stop offset=".85" stop-color="#a66a16"/><stop offset="1" stop-color="#ffe39a"/></linearGradient></defs><rect x="26" y="48" width="8" height="17" fill="#a66a16"/><path d="' + HD_SH[k] + '" fill="url(#' + g + ')" stroke="#fff6cf" stroke-width=".8"/>' + HD_DT[k] + '<path d="M20 60h20l3 5H17z" fill="url(#' + g + ')"/><rect x="14" y="64" width="32" height="13" rx="2" fill="#0b1d19" stroke="#2f5b4e"/><rect x="21" y="68" width="18" height="5" rx="1" fill="#f0bd4f"/></svg>'; };
-let hdL = Object.assign({order:[], on:{}}, ls("lifeos-hard") || {}), hdAt = 0, hdMode = "", hdBinned = "", hdSig = "", hdBusy = false, hdOpen = "", hdRunId = "", hdCur = "", hdT = [], hdTick = 0, hdAC = null, hdRaf = 0;
+let hdL = Object.assign({order:[], on:{}}, ls("lifeos-hard") || {}), hdAt = 0, hdMode = "", hdBinned = "", hdSig = "", hdBusy = false, hdOpen = "", hdCur = "", hdT = [], hdAC = null, hdRaf = 0;
 const hdStill = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const hdItems = () => ((get("meta","hard") || {}).items || []).filter(x => x && x.id);
 const hdSave = () => ls("lifeos-hard", hdL);
@@ -1486,11 +1486,10 @@ function hdPut(id, patch){ const keep = new Set(hdItems().map(x => x.id)); Objec
 function hdNow(){ const L = hdItems(), ids = L.filter(x => !get("hard", x.id)).slice(0,3).map(x => x.id), o = [0,1,2].map(i => ids.includes(hdL.order[i]) ? hdL.order[i] : null), rest = ids.filter(x => !o.includes(x));
   const out = o.map(x => x || rest.shift()).filter(Boolean); if (out.join() !== hdL.order.join()){ hdL.order = out; hdSave(); } return out.map(id => hdView(L.find(x => x.id === id))); }
 function hdView(it){ const on = hdL.on[it.id] || {}, sm = it.small || [], size = Math.min(on.size || 0, sm.length), s = size ? sm[size-1] : it;
-  return {id:it.id, kind:it.kind, area:it.area || "", done:it.done || "", front:s.front || it.front, t:s.t || it.t, mins:Number(s.mins) || Number(it.mins) || 60, size, more:size < sm.length, slots:it.slots || [], slot:on.slot || null, start:on.start || ""}; }
+  return {id:it.id, kind:it.kind, area:it.area || "", done:it.done || "", front:s.front || it.front, t:s.t || it.t, mins:Number(s.mins) || Number(it.mins) || 60, size, more:size < sm.length, slots:it.slots || [], slot:on.slot || null}; }
 const hdFind = id => { const it = hdItems().find(x => x.id === id); return it ? hdView(it) : null; };
 const hdWeek = () => all("hard").filter(x => x.state === "done" && x.date >= mondayIso()).length;
 const hdDur = m => ({45:"45 minutes", 60:"1 hour", 90:"90 minutes", 120:"2 hours", 135:"2¼ hours", 180:"3 hours"}[m] || (m < 60 ? m + " minutes" : Math.floor(m/60) + " h" + (m % 60 ? " " + m % 60 : "")));
-const hdLeft = v => new Date(v.start).getTime() + v.mins*60000 - Date.now();
 const hdWhen = s => { const d = new Date(s.start), n = Math.round((new Date(localIso(d) + "T12:00") - new Date(localIso(new Date()) + "T12:00"))/864e5); return (n === 0 ? "Today" : d.toLocaleDateString("en-GB", {weekday:"short"}) + (n > 6 ? " " + d.getDate() : "")) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 function hdSlots(v){ const taken = hdL.order.filter(x => x !== v.id).map(x => ((hdL.on[x] || {}).slot || {}).start); return v.slots.filter(s => s && new Date(s.start) > new Date() && !taken.includes(s.start) && (!s.end || new Date(s.end) - new Date(s.start) >= v.mins*60000)).slice(0,3); }
 // His calendar gets the vague name only: other people can see that calendar.
@@ -1501,10 +1500,9 @@ function hdFoot(L){ const v = L[hdAt];
   if (!v) return "";
   const ch = hdChips(v); if (hdMode === "when" && ch) return '<div class="hdwhy hdtimes">' + ch + '</div>';
   return '<div class="hdft"><button type="button" data-hdbin="1">Bin it</button><span class="hddots" aria-hidden="true">' + L.map((_,i) => '<i class="' + (i === hdAt ? "on" : "") + '"></i>').join("") + '</span>' + (ch || v.slot ? '<button type="button" data-hdtime="1">' + (v.slot ? "✓ " + esc(hdWhen(v.slot)) : "Pick a time") + '</button>' : "<span></span>") + '</div>'; }
-function renderHard(){ const el = $("home-hard"), L = hdNow(); hdAt = Math.max(0, Math.min(hdAt, L.length - 1)); const wk = hdWeek(), run = L.find(v => v.start);
-  clearInterval(hdTick); if (run) hdTick = setInterval(() => { if (route === "home" && !document.hidden) renderHard(); }, 20000);
-  const small = v => v.start ? (hdLeft(v) > 0 ? "Baking · " + Math.ceil(hdLeft(v)/60000) + " min left" : "Time’s up. Did you do it?") : wk ? wk + " done this week. Again?" : "Hard thing";
-  const html = (L.length ? '<div class="hdsl" id="hd-sl" tabindex="0" aria-label="Hard things, swipe sideways">' + L.map((v,i) => '<div class="hdit" data-hdi="' + esc(v.id) + '"><button type="button" class="hdface" data-hdopen="' + esc(v.id) + '">' + hdIcon(v.kind, i) + '<span><small>' + small(v) + '</small><b>' + esc(v.front) + '</b></span></button><button type="button" class="hdtick" data-hddone="' + esc(v.id) + '" aria-label="Mark done: ' + esc(v.front) + '">✓</button></div>').join("") + '</div>' :
+function renderHard(){ const el = $("home-hard"), L = hdNow(); hdAt = Math.max(0, Math.min(hdAt, L.length - 1)); const wk = hdWeek();
+  const small = wk ? wk + " done this week. Again?" : "Hard thing";
+  const html = (L.length ? '<div class="hdsl" id="hd-sl" tabindex="0" aria-label="Hard things, swipe sideways">' + L.map((v,i) => '<div class="hdit" data-hdi="' + esc(v.id) + '"><button type="button" class="hdface" data-hdopen="' + esc(v.id) + '">' + hdIcon(v.kind, i) + '<span><small>' + small + '</small><b>' + esc(v.front) + '</b></span></button><button type="button" class="hdtick" data-hddone="' + esc(v.id) + '" aria-label="Mark done: ' + esc(v.front) + '">✓</button></div>').join("") + '</div>' :
     '<div class="hdit hdout"><div class="hdface"><span class="jarart">' + JAR + '</span><span><small>' + (wk ? wk + " done this week" : "Hard things") + '</small><b>New ones on Sunday</b></span></div></div>') + '<div id="hd-foot">' + hdFoot(L) + '</div>';
   if (html === hdSig && el.firstChild) return; hdSig = html; el.innerHTML = html;
   const sl = $("hd-sl"); if (!sl) return; sl.scrollLeft = hdAt*sl.clientWidth;
@@ -1512,9 +1510,9 @@ function renderHard(){ const el = $("home-hard"), L = hdNow(); hdAt = Math.max(0
   sl.addEventListener("keydown", e => { const k = {ArrowRight:1, ArrowLeft:-1}[e.key]; if (k && e.target === sl){ e.preventDefault(); sl.scrollTo({left:(hdAt + k)*sl.clientWidth, behavior:hdStill() ? "auto" : "smooth"}); } }); }
 function hdDetail(id){ const v = hdFind(id); if (!v) return hdShut(); hdOpen = id; const ch = hdChips(v);
   $("hd-det").innerHTML = '<div class="lab"><span>' + esc(HD_KIND[v.kind] || "Hard thing") + ' · ' + hdDur(v.mins) + '</span><span>' + esc(v.area) + '</span></div><h2>' + esc(v.t) + '</h2>' + (v.done ? '<p><b>Done when:</b> ' + esc(v.done) + '</p>' : "") + (ch ? '<div class="hdsls" role="group" aria-label="Put it in your calendar">' + ch + '</div>' : "") + '<p class="hdnet" id="hd-net" aria-live="polite"></p>' +
-    '<button type="button" class="btn hdgo" data-hdstart="' + esc(id) + '">' + (v.start ? "Back to the timer" : "Start now") + '</button><div class="hdtwo"><button type="button" data-hdclose="1">Close</button>' + (v.more && !v.start ? '<button type="button" data-hdsmall="' + esc(id) + '">Make it smaller</button>' : "") + '</div>';
+    '<button type="button" class="btn hdgo" data-hddone="' + esc(id) + '">I did it</button><div class="hdtwo"><button type="button" data-hdclose="1">Close</button>' + (v.more ? '<button type="button" data-hdsmall="' + esc(id) + '">Make it smaller</button>' : "") + '</div>';
   $("hdsheet").hidden = false; document.body.classList.add("padon"); }
-function hdShut(){ hdOpen = ""; $("hdsheet").hidden = true; if ($("hdrun").hidden) document.body.classList.remove("padon"); }
+function hdShut(){ hdOpen = ""; $("hdsheet").hidden = true; document.body.classList.remove("padon"); }
 /* Sound, only ever after a tap. */
 function hdWake(){ try{ hdAC = hdAC || new (window.AudioContext || window.webkitAudioContext)(); hdAC.resume(); }catch(e){} }
 function hdTone(f, t, d, v, type){ if (!hdAC) return; const o = hdAC.createOscillator(), g = hdAC.createGain(), n = hdAC.currentTime + t; o.type = type || "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .015); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g).connect(hdAC.destination); o.start(n); o.stop(n + d); }
@@ -1549,7 +1547,7 @@ function hdConfetti(root){ const c = document.createElement("canvas"); c.classNa
   burst(0,H*.8,80,.45); burst(W,H*.8,80,-.45); hdT.push(setTimeout(() => burst(W/2,H*.35,90,0), 700)); const t0 = performance.now();
   const f = t => { x.clearRect(0,0,W,H); for (const p of A){ p.vx *= .975; p.vy = p.vy*.975 + .27; p.x += p.vx; p.y += p.vy; p.r += p.s; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.scale(1,Math.cos(p.r*2.3)); x.fillStyle = p.c; x.fillRect(-p.w/2,-p.h/2,p.w,p.h); x.restore(); } if (t - t0 < 4600 && c.isConnected) requestAnimationFrame(f); else c.remove(); }; requestAnimationFrame(f); }
 /* Tick: both docs are saved before anything moves, so closing the app mid-party loses nothing. */
-function hdWin(id){ const v = hdFind(id); if (!v || get("hard", id)) return; hdRunShut(); hdShut(); const date = todayIso(), at = nowIso(); hdCur = id; hdMode = ""; hdPut(id, {start:""});
+function hdWin(id){ const v = hdFind(id); if (!v || get("hard", id)) return; hdShut(); const date = todayIso(), at = nowIso(); hdCur = id; hdMode = "";
   set("hard", id, {state:"done", date, at, kind:v.kind, front:v.front, t:v.t, mins:v.mins, size:v.size, slot:v.slot, why:""}); set("scraps", "hard-" + id, {t:v.front, n:"", a:v.area, date, at, src:"hard"});
   const wk = hdWeek(), J = jarList(), gold = J.filter(x => x.src === "hard" && x.id !== "hard-" + id).reverse().map(x => (get("hard", String(x.id).slice(5)) || {}).size || 0), still = hdStill(), S = $("hd-stage"), ov = $("cjov");
   hdT.forEach(clearTimeout); hdT = []; cancelAnimationFrame(hdRaf); hdRaf = 0; ov.hidden = false; ov.classList.remove("open"); ov.scrollTop = 0; $("cj-stage").hidden = $("cj-list").hidden = true; S.hidden = false; document.body.classList.add("padon");
@@ -1559,41 +1557,28 @@ function hdWin(id){ const v = hdFind(id); if (!v || get("hard", id)) return; hdR
   [262,392,523,659,784,1047].forEach((f,i) => hdTone(f, .7 + i*.085, 1.7, .1, i % 2 ? "sine" : "triangle")); hdTone(70,.7,.5,.4); try{ navigator.vibrate && navigator.vibrate([20,60,40]); }catch(e){}
   hdConfetti(S); $("hd-spot").innerHTML = '<div class="hdbang" role="status">' + (["You took<br>the swing","Doubled<br>up","That’s<br>three"][wk-1] || "Unreal") + '</div>'; hdT.push(setTimeout(card, 3000)); }
 function hdJarShut(){ if (!hdCur) return; const i = $("hd-line"), n = i ? i.value.trim() : "", id = "hard-" + hdCur; hdCur = ""; if (n && get("scraps", id)) update("scraps", id, {n}); hdT.forEach(clearTimeout); hdT = []; cancelAnimationFrame(hdRaf); hdRaf = 0; $("hd-stage").hidden = true; $("hd-stage").innerHTML = ""; $("cjov").hidden = true; document.body.classList.remove("padon"); render(); }
-/* Timer: only the start time is kept, so a locked phone or a reload changes nothing. */
-function hdRunShow(id){ const v = hdFind(id); if (!v) return; if (!v.start){ Object.keys(hdL.on).forEach(k => { hdL.on[k].start = ""; }); hdPut(id, {start:nowIso()}); } hdShut(); hdRunId = id; hdMode = ""; render();
-  $("hdrun").innerHTML = '<button type="button" class="hdback" data-hdrx="1">‹ Home</button><h2>' + esc(v.t) + '</h2><div class="hdbake"><canvas></canvas></div><div class="hdclock" id="hd-clock" role="timer"></div><p id="hd-say"></p><div class="hdrb"><button type="button" class="btn hdgo" data-hddone="' + esc(id) + '">I did it</button><button type="button" class="btn" data-hdstop="1">Stop here</button></div>';
-  $("hdrun").hidden = false; document.body.classList.add("padon"); const c = $("hdrun").querySelector("canvas"), x = hdFit(c, 260)[0]; let rang = hdLeft(hdFind(id)) <= 0;
-  const draw = () => { const w = hdFind(id); if (!w || !w.start || hdRunId !== id) return hdRunShut(); const left = Math.max(0, hdLeft(w)), p = Math.max(0, Math.min(1, 1 - left/(w.mins*60000))), s = Math.ceil(left/1000);
-    $("hd-clock").textContent = Math.floor(s/3600) + ":" + pad(Math.floor(s/60) % 60) + ":" + pad(s % 60); $("hd-say").textContent = left ? "Baking. You can lock your phone." : w.done ? "Time’s up. Done when: " + w.done : "Time’s up.";
-    x.clearRect(0,0,260,260); x.save(); x.translate(130,130); const g = x.createRadialGradient(0,0,40,0,0,130); g.addColorStop(0, "rgba(255,170,70," + (.15 + p*.55) + ")"); g.addColorStop(1, "rgba(255,170,70,0)"); x.fillStyle = g; x.fillRect(-130,-130,260,260); x.rotate(p*.5); hdCookie(x, 58 + p*36, p, true, 60); x.restore();
-    if (!left && !rang){ rang = true; hdTone(523,0,1.2,.09); hdTone(784,.2,1.4,.09); } };
-  clearInterval(hdRunShow.t); draw(); hdRunShow.t = setInterval(draw, 1000); }
-function hdRunShut(){ clearInterval(hdRunShow.t); hdRunId = ""; $("hdrun").hidden = true; $("hdrun").innerHTML = ""; if (!hdCur) document.body.classList.remove("padon"); }
 // The drawn jars turn gold one cookie at a time.
 function jarGold(){ const n = all("scraps").filter(x => x.src === "hard").length; document.querySelectorAll(".jck").forEach(g => [...g.children].filter(x => x.tagName === "circle").forEach((c,i) => c.classList.toggle("gold", i < n))); }
-document.addEventListener("click", e => { const b = e.target.closest("[data-hdopen],[data-hddone],[data-hdbin],[data-hdtime],[data-hdwhy],[data-hdslot],[data-hdstart],[data-hdsmall],[data-hdclose],[data-hdrx],[data-hdstop],[data-hdundo]"); if (!b){ if (e.target.id === "hdsheet") hdShut(); return; }
+document.addEventListener("click", e => { const b = e.target.closest("[data-hdopen],[data-hddone],[data-hdbin],[data-hdtime],[data-hdwhy],[data-hdslot],[data-hdsmall],[data-hdclose],[data-hdundo]"); if (!b){ if (e.target.id === "hdsheet") hdShut(); return; }
   const d = b.dataset; hdWake(); if (hdBusy) return e.preventDefault();
-  if (d.hdopen){ const v = hdFind(d.hdopen); if (v && v.start) hdRunShow(v.id); else hdDetail(d.hdopen); }
+  if (d.hdopen) hdDetail(d.hdopen);
   else if (d.hddone) hdWin(d.hddone);
   else if (d.hdtime){ hdMode = "when"; renderHard(); if (!document.querySelector("#hd-foot .hdtimes")) { const v = hdNow()[hdAt]; hdMode = ""; if (v) hdDetail(v.id); } }
   else if (d.hdwhy){ if (hdBinned && get("hard", hdBinned)) update("hard", hdBinned, {why:d.hdwhy}); hdMode = hdBinned = ""; renderHard(); }
   else if (d.hdbin){ const v = hdNow()[hdAt], el = v && [...document.querySelectorAll("#home-hard .hdit")][hdAt]; if (!v) return; hdBusy = true; hdTone(150,0,.18,.12); el.classList.add("bye");
-    setTimeout(() => { hdBusy = false; hdMode = "why"; hdBinned = v.id; set("hard", v.id, {state:"binned", date:todayIso(), at:nowIso(), kind:v.kind, front:v.front, t:v.t, mins:v.mins, size:v.size, slot:v.slot, why:""}); hdPut(v.id, {start:""}); hdSig = ""; renderHard(); }, hdStill() ? 0 : 330); }
+    setTimeout(() => { hdBusy = false; hdMode = "why"; hdBinned = v.id; set("hard", v.id, {state:"binned", date:todayIso(), at:nowIso(), kind:v.kind, front:v.front, t:v.t, mins:v.mins, size:v.size, slot:v.slot, why:""}); hdSig = ""; renderHard(); }, hdStill() ? 0 : 330); }
   else if (d.hdslot){ const v = hdFind(d.hdid); if (!v) return; const same = v.slot && v.slot.start === d.hdslot;
     if (same){ e.preventDefault(); hdPut(v.id, {slot:null}); }
     else if (!navigator.onLine){ e.preventDefault(); if (hdOpen) $("hd-net").textContent = "No signal. Your calendar needs one."; else b.textContent = "No signal"; return; }
     else { hdPut(v.id, {slot:v.slots.find(s => s.start === d.hdslot)}); hdTone(523,0,.25,.09); hdTone(784,.09,.4,.09); }
     hdMode = ""; setTimeout(() => { renderHard(); if (hdOpen) hdDetail(v.id); }, 0); }
-  else if (d.hdstart) hdRunShow(d.hdstart);
   else if (d.hdsmall){ const v = hdFind(d.hdsmall); if (v){ hdPut(v.id, {size:v.size + 1}); renderHard(); hdDetail(v.id); } }
   else if (d.hdclose) hdShut();
-  else if (d.hdrx){ hdRunShut(); render(); }
-  else if (d.hdstop){ hdPut(hdRunId, {start:""}); hdRunShut(); render(); }
   else if (d.hdundo){ const id = hdCur; del("scraps", "hard-" + id); del("hard", id); if ($("hd-line")) $("hd-line").value = ""; hdJarShut(); } });
 document.addEventListener("submit", e => { if (e.target.id === "hd-form"){ e.preventDefault(); hdJarShut(); } });
 $("cj-x").addEventListener("click", hdJarShut);
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (hdCur) hdJarShut(); else if (hdOpen) hdShut(); else if (hdRunId){ hdRunShut(); render(); } });
-window.addEventListener("hashchange", () => { if (hdCur) hdJarShut(); if (hdOpen) hdShut(); if (hdRunId) hdRunShut(); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (hdCur) hdJarShut(); else if (hdOpen) hdShut(); });
+window.addEventListener("hashchange", () => { if (hdCur) hdJarShut(); if (hdOpen) hdShut(); });
 
 /* ---------- Pie of life ---------- */
 const PIE = [["family","Family"],["love","Love"],["friends","Friends"],["body","Body"],["mind","Mind"],["work","Work"],["money","Money"],["fun","Fun"]], PIEC = ["#ff9f7a","#ff7d9c","#ffc76b","#6dffb0","#8fb8ff","#c7a4ff","#7fe3e0","#f3ef8b"];
